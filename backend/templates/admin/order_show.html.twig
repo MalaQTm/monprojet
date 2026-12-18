@@ -1,0 +1,153 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block admin_content %}
+    {% set current = order.etape %}
+    {% set cancelled = order.statut == 'annulee' %}
+    {% set next = current + 1 %}
+    {% set actions = {
+        2: {label: 'Envoyer au fournisseur', icon: 'bi-send', help: 'Le fournisseur sera notifié de la commande.'},
+        3: {label: 'Marquer comme confirmée', icon: 'bi-hand-thumbs-up', help: 'Le fournisseur a accepté la commande et la prépare.'},
+        4: {label: 'Marquer comme expédiée', icon: 'bi-truck', help: 'Indiquez la date prévue de livraison.'},
+        5: {label: 'Réceptionner la livraison', icon: 'bi-box-arrow-in-down', help: 'Une entrée de stock sera créée pour chaque ligne de la commande.'},
+        6: {label: 'Enregistrer la facture', icon: 'bi-receipt', help: 'La facture est calculée à partir du montant HT de la commande.'},
+        7: {label: 'Enregistrer le paiement', icon: 'bi-cash-coin', help: 'Le montant TTC de la facture sera marqué comme payé.'}
+    } %}
+
+    <div class="tp-page-heading">
+        <div>
+            <p class="tp-admin-eyebrow"><a href="{{ path('admin_orders') }}" class="tp-back-link"><i class="bi bi-arrow-left"></i> COMMANDES</a></p>
+            <h1>{{ order.reference }}</h1>
+            <p>{{ order.raison_sociale|default('Fournisseur inconnu') }} · commandée le {{ order.date_commande|date('d/m/Y') }}</p>
+        </div>
+        {% if cancelled %}
+            <span class="tp-order-badge is-cancelled"><i class="bi bi-x-circle"></i> Annulée</span>
+        {% elseif current == 7 %}
+            <span class="tp-order-badge is-done"><i class="bi bi-check2-circle"></i> Terminée</span>
+        {% else %}
+            <span class="tp-order-badge"><i class="bi {{ steps[current].icon }}"></i> {{ steps[current].label }}</span>
+        {% endif %}
+    </div>
+
+    {# ================= STEPPER ================= #}
+    <section class="tp-admin-panel tp-stepper-panel" aria-label="Avancement de la commande">
+        <ol class="tp-stepper{{ cancelled ? ' is-cancelled' }}" style="--fill: {{ ((current - 1) / 6 * (600 / 7))|round(3) }}%">
+            {% for number, step in steps %}
+                {% set state = number < current or (number == current and current == 7) ? 'is-done' : (number == current ? 'is-current' : '') %}
+                <li class="tp-step {{ state }}" style="--i: {{ loop.index0 }}">
+                    <span class="tp-step-dot" aria-hidden="true">
+                        {% if state == 'is-done' %}
+                            <svg viewBox="0 0 24 24" class="tp-step-check"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                        {% else %}
+                            <i class="bi {{ step.icon }}"></i>
+                        {% endif %}
+                    </span>
+                    <span class="tp-step-label">{{ step.label }}</span>
+                    {% if step_dates[number] is defined %}
+                        <span class="tp-step-meta">{{ step_dates[number].date_etape|date('d/m/Y H:i') }}{% if step_dates[number].prenom %}<br>{{ step_dates[number].prenom }} {{ step_dates[number].nom }}{% endif %}</span>
+                    {% elseif number == 4 and order.date_expedition_prevue %}
+                        <span class="tp-step-meta">Prévue le {{ order.date_expedition_prevue|date('d/m/Y') }}</span>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+        {% if cancelled %}<p class="tp-stepper-cancel"><i class="bi bi-x-octagon"></i> Commande annulée à l’étape « {{ steps[current].label }} »{% if step_dates[0] is defined %} le {{ step_dates[0].date_etape|date('d/m/Y H:i') }} — {{ step_dates[0].commentaire }}{% endif %}</p>{% endif %}
+    </section>
+
+    <div class="tp-order-layout">
+        <div class="tp-order-main">
+            {# ================= ACTION SUIVANTE ================= #}
+            {% if not cancelled and current < 7 %}
+                <section class="tp-admin-panel tp-order-next">
+                    <div class="tp-panel-heading"><div><h2>Étape suivante : {{ steps[next].label }}</h2><p>{{ actions[next].help }}</p></div><i class="bi {{ actions[next].icon }}"></i></div>
+                    <form method="post" action="{{ path('admin_order_advance', {id: order.id_commande}) }}" class="tp-order-next-form"
+                          {% if next == 5 %}data-confirm="Réceptionner {{ order.reference }} ? Le stock de {{ lines|length }} produit(s) sera augmenté."{% endif %}>
+                        <input type="hidden" name="_token" value="{{ csrf_token('order_advance_' ~ order.id_commande) }}">
+                        <input type="hidden" name="etape_actuelle" value="{{ current }}">
+                        {% if next == 4 %}
+                            <label>Date prévue de livraison *<input class="tp-admin-input" type="date" name="date_expedition_prevue" min="{{ 'now'|date('Y-m-d') }}" required></label>
+                            <label>Numéro de suivi<input class="tp-admin-input" name="numero_suivi" maxlength="50" placeholder="Facultatif"></label>
+                        {% elseif next == 6 %}
+                            {% set ht = order.montant_total %}
+                            <div class="tp-invoice-preview">
+                                <span>HT <strong>{{ ht|number_format(2, ',', ' ') }}</strong></span>
+                                <span>TVA {{ vat_rate|number_format(0) }} % <strong>{{ (ht * vat_rate / 100)|number_format(2, ',', ' ') }}</strong></span>
+                                <span>TTC <strong>{{ (ht * (1 + vat_rate / 100))|number_format(2, ',', ' ') }} MAD</strong></span>
+                            </div>
+                        {% elseif next == 7 %}
+                            <label>Mode de paiement *<select class="tp-admin-input" name="methode" required><option value="">Choisir</option>{% for method in payment_methods %}<option>{{ method }}</option>{% endfor %}</select></label>
+                        {% endif %}
+                        <label class="tp-field-wide">Commentaire<textarea class="tp-admin-input" name="commentaire" rows="2" maxlength="500" placeholder="Facultatif — visible dans l’historique"></textarea></label>
+                        <button type="submit" class="tp-admin-primary-button"><i class="bi {{ actions[next].icon }}"></i> {{ actions[next].label }}</button>
+                    </form>
+                    {% if current < 4 %}
+                        <details class="tp-order-cancel">
+                            <summary><i class="bi bi-x-circle"></i> Annuler la commande</summary>
+                            <form method="post" action="{{ path('admin_order_cancel', {id: order.id_commande}) }}" data-confirm="Annuler définitivement {{ order.reference }} ?">
+                                <input type="hidden" name="_token" value="{{ csrf_token('order_cancel_' ~ order.id_commande) }}">
+                                <label>Motif *<input class="tp-admin-input" name="motif" maxlength="500" required placeholder="Ex. : prix non conforme"></label>
+                                <button type="submit" class="tp-row-action is-danger tp-cancel-button">Confirmer l’annulation</button>
+                            </form>
+                        </details>
+                    {% else %}
+                        <p class="tp-form-hint"><i class="bi bi-lock"></i> La commande est expédiée : elle ne peut plus être annulée.</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+
+            {# ================= LIGNES ================= #}
+            <section class="tp-admin-panel">
+                <div class="tp-panel-heading"><div><h2>Lignes de commande</h2><p>{{ lines|length }} produit(s)</p></div><i class="bi bi-list-check"></i></div>
+                <div class="table-responsive"><table class="table tp-admin-table">
+                    <thead><tr><th>Produit</th><th>Quantité</th><th>Prix unitaire</th><th class="text-end">Sous-total</th></tr></thead>
+                    <tbody>
+                    {% for line in lines %}
+                        <tr><td><strong>{{ line.nom }}</strong><small>{{ line.reference }} · stock actuel {{ line.stock_actuel }}</small></td><td>{{ line.quantite }}</td><td>{{ line.prix_unitaire|number_format(2, ',', ' ') }} MAD</td><td class="text-end">{{ (line.quantite * line.prix_unitaire)|number_format(2, ',', ' ') }} MAD</td></tr>
+                    {% else %}<tr><td colspan="4" class="tp-empty-cell">Aucune ligne.</td></tr>{% endfor %}
+                    </tbody>
+                    <tfoot><tr><th colspan="3">Montant total HT</th><th class="text-end">{{ order.montant_total|number_format(2, ',', ' ') }} MAD</th></tr></tfoot>
+                </table></div>
+            </section>
+        </div>
+
+        <aside class="tp-order-side">
+            <section class="tp-admin-panel tp-order-card">
+                <h2><i class="bi bi-buildings"></i> Fournisseur</h2>
+                <dl>
+                    <dt>Raison sociale</dt><dd>{{ order.raison_sociale|default('—') }}</dd>
+                    <dt>ICE</dt><dd>{{ order.ice|default('—') }}</dd>
+                    <dt>Contact</dt><dd>{{ order.personne_contact|default('—') }}</dd>
+                    <dt>Téléphone</dt><dd>{{ order.telephone|default('—') }}</dd>
+                    <dt>E-mail</dt><dd>{{ order.email_professionnel|default('—') }}</dd>
+                    <dt>Ville</dt><dd>{{ order.ville|default('—') }}</dd>
+                </dl>
+            </section>
+            <section class="tp-admin-panel tp-order-card">
+                <h2><i class="bi bi-truck"></i> Livraison</h2>
+                {% if delivery %}
+                    <dl><dt>Statut</dt><dd>{{ delivery.statut|replace({'_': ' '})|capitalize }}</dd><dt>Prévue</dt><dd>{{ order.date_expedition_prevue ? order.date_expedition_prevue|date('d/m/Y') : '—' }}</dd><dt>Reçue le</dt><dd>{{ delivery.date_livraison ? delivery.date_livraison|date('d/m/Y') : '—' }}</dd><dt>N° de suivi</dt><dd>{{ delivery.numero_suivi|default('—') }}</dd></dl>
+                {% else %}<p class="tp-form-hint">Pas encore expédiée.</p>{% endif %}
+            </section>
+            <section class="tp-admin-panel tp-order-card">
+                <h2><i class="bi bi-receipt"></i> Facture & paiement</h2>
+                {% if invoice %}
+                    <dl><dt>Numéro</dt><dd>{{ invoice.numero }}</dd><dt>Date</dt><dd>{{ invoice.date_facture|date('d/m/Y') }}</dd><dt>HT</dt><dd>{{ invoice.montant_ht|number_format(2, ',', ' ') }} MAD</dd><dt>TTC</dt><dd><strong>{{ invoice.montant_ttc|number_format(2, ',', ' ') }} MAD</strong></dd></dl>
+                {% else %}<p class="tp-form-hint">Pas encore facturée.</p>{% endif %}
+                {% for payment in payments %}
+                    <p class="tp-payment-line"><span class="tp-product-status{{ payment.statut == 'paye' ? '' : ' status-faible' }}">{{ payment.statut == 'paye' ? 'Payé' : 'En attente' }}</span> {{ payment.montant|number_format(2, ',', ' ') }} MAD · {{ payment.methode }} · {{ payment.date_paiement|date('d/m/Y') }}</p>
+                {% endfor %}
+            </section>
+            <section class="tp-admin-panel tp-order-card">
+                <h2><i class="bi bi-clock-history"></i> Historique</h2>
+                <ul class="tp-order-timeline">
+                    {% for item in history %}
+                        <li class="{{ item.etape == 0 ? 'is-cancelled' }}">
+                            <strong>{{ item.etape == 0 ? 'Annulation' : steps[item.etape].label }}</strong>
+                            <small>{{ item.date_etape|date('d/m/Y H:i') }}{% if item.prenom %} · {{ item.prenom }} {{ item.nom }}{% endif %}</small>
+                            {% if item.commentaire %}<p>{{ item.commentaire }}</p>{% endif %}
+                        </li>
+                    {% else %}<li>Aucun historique.</li>{% endfor %}
+                </ul>
+            </section>
+        </aside>
+    </div>
+{% endblock %}

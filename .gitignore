@@ -1,0 +1,13 @@
+# Dépendances
+node_modules/
+backend/vendor/
+
+# Fichiers locaux / secrets
+.env.local
+.env.*.local
+
+# Divers
+.vscode/
+.idea/
+*.log
+Thumbs.db

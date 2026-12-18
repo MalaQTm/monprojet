@@ -1,0 +1,60 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block admin_content %}
+    {% set roleLabels = {administrateur: 'Administrateur', gestionnaire: 'Gestionnaire', fournisseur: 'Fournisseur'} %}
+    <div class="tp-page-heading">
+        <div><p class="tp-admin-eyebrow">COMPTE</p><h1>Mon profil</h1><p>Vos informations personnelles et la sécurité de votre compte.</p></div>
+    </div>
+
+    <div class="tp-profile-layout">
+        <aside class="tp-admin-panel tp-profile-card">
+            <span class="tp-profile-avatar">{{ profile.prenom|slice(0, 1)|upper }}{{ profile.nom|slice(0, 1)|upper }}</span>
+            <h2>{{ profile.prenom }} {{ profile.nom }}</h2>
+            <p>{{ profile.email }}</p>
+            <span class="tp-order-badge"><i class="bi bi-shield-lock"></i> {{ roleLabels[profile.role]|default(profile.role) }}</span>
+            <dl class="tp-profile-stats">
+                <div><dt>Mouvements</dt><dd>{{ counts.movements }}</dd></div>
+                <div><dt>Étapes de commande</dt><dd>{{ counts.order_steps }}</dd></div>
+                <div><dt>Actions tracées</dt><dd>{{ counts.actions }}</dd></div>
+            </dl>
+            <p class="tp-form-hint"><i class="bi bi-clock-history"></i>
+                {% if last_login %}Connexion précédente : {{ last_login.date_action|date('d/m/Y H:i') }}{{ last_login.adresse_ip ? ' · IP ' ~ last_login.adresse_ip }}{% else %}Première connexion enregistrée.{% endif %}
+            </p>
+        </aside>
+
+        <div class="tp-profile-forms">
+            <section class="tp-admin-panel">
+                <div class="tp-panel-heading"><div><h2>Informations personnelles</h2><p>Votre mot de passe actuel est demandé pour confirmer.</p></div><i class="bi bi-person-vcard"></i></div>
+                <form method="post" action="{{ path('admin_profile_update') }}" class="tp-product-form-grid">
+                    <input type="hidden" name="_token" value="{{ csrf_token('profile_update') }}">
+                    <label>Prénom<input class="tp-admin-input" name="prenom" value="{{ profile.prenom }}" maxlength="100" required autocomplete="given-name"></label>
+                    <label>Nom<input class="tp-admin-input" name="nom" value="{{ profile.nom }}" maxlength="100" required autocomplete="family-name"></label>
+                    <label class="tp-field-wide">E-mail de connexion<input class="tp-admin-input" type="email" name="email" value="{{ profile.email }}" maxlength="150" required autocomplete="email">
+                        <span class="tp-form-hint">Si vous changez d’e-mail, vous devrez vous reconnecter avec la nouvelle adresse.</span></label>
+                    <label class="tp-field-wide">Mot de passe actuel<input class="tp-admin-input" type="password" name="current_password" required autocomplete="current-password"></label>
+                    <div class="tp-field-wide"><button type="submit" class="tp-admin-primary-button"><i class="bi bi-check2"></i> Enregistrer</button></div>
+                </form>
+            </section>
+
+            <section class="tp-admin-panel">
+                <div class="tp-panel-heading"><div><h2>Changer le mot de passe</h2><p>12 caractères minimum, avec une minuscule, une majuscule et un chiffre.</p></div><i class="bi bi-key"></i></div>
+                <form method="post" action="{{ path('admin_profile_password') }}" class="tp-product-form-grid">
+                    <input type="hidden" name="_token" value="{{ csrf_token('profile_password') }}">
+                    <label class="tp-field-wide">Mot de passe actuel<input class="tp-admin-input" type="password" name="current_password" required autocomplete="current-password"></label>
+                    <label>Nouveau mot de passe<input class="tp-admin-input" type="password" name="new_password" minlength="12" required autocomplete="new-password"></label>
+                    <label>Confirmation<input class="tp-admin-input" type="password" name="confirm_password" minlength="12" required autocomplete="new-password"></label>
+                    <div class="tp-field-wide"><button type="submit" class="tp-admin-primary-button"><i class="bi bi-shield-check"></i> Modifier le mot de passe</button></div>
+                </form>
+            </section>
+
+            <section class="tp-admin-panel">
+                <div class="tp-panel-heading"><div><h2>Mon activité récente</h2><p>Extrait du journal d’audit</p></div><a href="{{ path('admin_audit', {user: app.user.id}) }}">Tout voir <i class="bi bi-arrow-right"></i></a></div>
+                <ul class="tp-order-timeline">
+                    {% for item in activity %}
+                        <li><strong>{{ labels[item.action][0]|default(item.action) }}</strong><small>{{ item.date_action|date('d/m/Y H:i') }}</small>{% if item.details %}<p>{{ item.details }}</p>{% endif %}</li>
+                    {% else %}<li>Aucune activité enregistrée.</li>{% endfor %}
+                </ul>
+            </section>
+        </div>
+    </div>
+{% endblock %}

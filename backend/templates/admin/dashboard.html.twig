@@ -1,0 +1,122 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block admin_content %}
+    <div class="tp-page-heading">
+        <div>
+            <p class="tp-admin-eyebrow">VUE D’ENSEMBLE</p>
+            <h1>Tableau de bord</h1>
+            <p>Voici l’état actuel de votre stock et de vos opérations.</p>
+        </div>
+        <div class="tp-page-date"><i class="bi bi-calendar3"></i> {{ 'now'|date('d/m/Y') }}</div>
+    </div>
+
+    <section class="tp-kpi-grid" aria-label="Indicateurs clés">
+        <article class="tp-kpi-card">
+            <span class="tp-kpi-icon tp-kpi-blue"><i class="bi bi-box-seam"></i></span>
+            <span class="tp-kpi-label">Total produits</span>
+            <strong class="tp-counter" data-count="{{ stats.products }}">0</strong>
+            <small>Articles actifs</small>
+        </article>
+        <article class="tp-kpi-card">
+            <span class="tp-kpi-icon tp-kpi-violet"><i class="bi bi-tags"></i></span>
+            <span class="tp-kpi-label">Catégories</span>
+            <strong class="tp-counter" data-count="{{ stats.categories }}">0</strong>
+            <small>Familles de produits</small>
+        </article>
+        <article class="tp-kpi-card">
+            <span class="tp-kpi-icon tp-kpi-green"><i class="bi bi-buildings"></i></span>
+            <span class="tp-kpi-label">Fournisseurs</span>
+            <strong class="tp-counter" data-count="{{ stats.suppliers }}">0</strong>
+            <small>Entreprises actives</small>
+        </article>
+        <article class="tp-kpi-card{{ stats.low_stock > 0 ? ' tp-kpi-danger' : '' }}">
+            <span class="tp-kpi-icon tp-kpi-orange"><i class="bi bi-exclamation-triangle"></i></span>
+            <span class="tp-kpi-label">Stock faible</span>
+            <strong class="tp-counter" data-count="{{ stats.low_stock }}">0</strong>
+            <small>Produits au seuil ou en dessous</small>
+        </article>
+        <article class="tp-kpi-card">
+            <span class="tp-kpi-icon tp-kpi-yellow"><i class="bi bi-receipt"></i></span>
+            <span class="tp-kpi-label">Commandes en cours</span>
+            <strong class="tp-counter" data-count="{{ stats.open_orders }}">0</strong>
+            <small>À suivre ou réceptionner</small>
+        </article>
+        <article class="tp-kpi-card tp-kpi-value">
+            <span class="tp-kpi-icon tp-kpi-cream"><i class="bi bi-cash-stack"></i></span>
+            <span class="tp-kpi-label">Valeur du stock</span>
+            <strong>{{ stats.stock_value|number_format(2, ',', ' ') }} <small>MAD</small></strong>
+            <small>Calculée au prix d’achat renseigné</small>
+        </article>
+    </section>
+
+    <section class="tp-charts-grid" data-chart-data="{{ chart_data|json_encode|e('html_attr') }}">
+        <article class="tp-admin-panel tp-chart-panel tp-chart-wide">
+            <div class="tp-panel-heading"><div><h2>Entrées vs sorties</h2><p>Activité des six derniers mois</p></div><i class="bi bi-bar-chart-line"></i></div>
+            <div class="tp-chart-wrap"><canvas id="movementChart" aria-label="Graphique des entrées et sorties de stock"></canvas></div>
+        </article>
+        <article class="tp-admin-panel tp-chart-panel">
+            <div class="tp-panel-heading"><div><h2>Stock par catégorie</h2><p>Répartition des quantités</p></div><i class="bi bi-pie-chart"></i></div>
+            <div class="tp-chart-wrap tp-chart-donut"><canvas id="categoryChart" aria-label="Graphique du stock par catégorie"></canvas></div>
+        </article>
+        <article class="tp-admin-panel tp-chart-panel">
+            <div class="tp-panel-heading"><div><h2>Top 5 des sorties</h2><p>Produits les plus consommés</p></div><i class="bi bi-graph-up-arrow"></i></div>
+            <div class="tp-chart-wrap"><canvas id="outgoingChart" aria-label="Produits les plus sortis"></canvas></div>
+        </article>
+    </section>
+
+    <section class="tp-dashboard-bottom">
+        <article class="tp-admin-panel tp-table-panel">
+            <div class="tp-panel-heading"><div><h2>Derniers mouvements</h2><p>Les dix opérations les plus récentes</p></div><a href="{{ path('admin_movements') }}">Tout voir <i class="bi bi-arrow-right"></i></a></div>
+            <div class="table-responsive">
+                <table class="table tp-admin-table">
+                    <thead><tr><th>Produit</th><th>Type</th><th>Quantité</th><th>Utilisateur</th><th>Date</th></tr></thead>
+                    <tbody>
+                    {% for movement in recent_movements %}
+                        <tr>
+                            <td><strong>{{ movement.produit }}</strong><small>{{ movement.motif|default('—') }}</small></td>
+                            <td><span class="tp-status-pill {{ movement.type_mouvement == 'entree' ? 'is-entry' : 'is-exit' }}">{{ movement.type_mouvement == 'entree' ? 'Entrée' : 'Sortie' }}</span></td>
+                            <td>{{ movement.quantite }}</td>
+                            <td>{{ movement.prenom }} {{ movement.utilisateur_nom }}</td>
+                            <td>{{ movement.date_mouvement|date('d/m/Y H:i') }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="5" class="tp-empty-cell">Aucun mouvement enregistré.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </article>
+
+        <article class="tp-admin-panel tp-alert-panel">
+            <div class="tp-panel-heading"><div><h2>Alertes critiques</h2><p>Produits à réapprovisionner</p></div><span class="tp-alert-count">{{ stats.low_stock }}</span></div>
+            <div class="tp-alert-list">
+                {% for alert in critical_alerts %}
+                    <a class="tp-alert-row" href="{{ path('admin_alerts') }}">
+                        <span class="tp-alert-indicator{{ alert.stock_actuel == 0 ? ' is-empty' : '' }}"></span>
+                        <span class="tp-alert-info"><strong>{{ alert.nom }}</strong><small>Seuil {{ alert.stock_min }} · stock {{ alert.stock_actuel }}</small></span>
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                {% else %}
+                    <p class="tp-empty-cell">Aucune alerte. Le stock est au-dessus des seuils.</p>
+                {% endfor %}
+            </div>
+            <a class="tp-alert-link" href="{{ path('admin_alerts') }}">Consulter les alertes <i class="bi bi-arrow-right"></i></a>
+        </article>
+    </section>
+
+    <section class="tp-quick-actions">
+        <h2>Actions rapides</h2>
+        <div>
+            <a href="{{ path('admin_products') }}"><i class="bi bi-plus-lg"></i> Ajouter un produit</a>
+            <a href="{{ path('admin_movements') }}#entryTab"><i class="bi bi-box-arrow-in-down"></i> Nouvelle entrée</a>
+            <a href="{{ path('admin_movements') }}#exitTab"><i class="bi bi-box-arrow-up"></i> Nouvelle sortie</a>
+            <a href="{{ path('admin_orders', {nouvelle: 1}) }}"><i class="bi bi-receipt"></i> Créer une commande</a>
+            <a href="{{ path('admin_reports') }}"><i class="bi bi-file-earmark-excel"></i> Exporter un rapport</a>
+        </div>
+    </section>
+{% endblock %}
+
+{% block admin_javascripts %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+    <script src="{{ asset('js/admin-dashboard.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block admin_content %}
+    {% set roleLabels = {administrateur: 'Administrateur', gestionnaire: 'Gestionnaire', fournisseur: 'Fournisseur'} %}
+    <div class="tp-page-heading">
+        <div><p class="tp-admin-eyebrow">SÉCURITÉ & TRAÇABILITÉ</p><h1>Audit général</h1><p>Toutes les connexions et opérations sensibles, avec leur auteur et leur adresse IP.</p></div>
+    </div>
+
+    <section class="tp-order-summary" aria-label="Statistiques d’audit">
+        <div><i class="bi bi-activity"></i><span>Événements aujourd’hui</span><strong>{{ stats.today|default(0) }}</strong></div>
+        <div><i class="bi bi-box-arrow-in-right"></i><span>Connexions (7 jours)</span><strong>{{ stats.logins|default(0) }}</strong></div>
+        <div class="{{ stats.failures|default(0) > 0 ? 'is-danger' }}"><i class="bi bi-shield-exclamation"></i><span>Échecs de connexion (7 jours)</span><strong>{{ stats.failures|default(0) }}</strong></div>
+        <div><i class="bi bi-journal-text"></i><span>Total enregistré</span><strong>{{ stats.total|default(0) }}</strong></div>
+    </section>
+
+    <section class="tp-admin-panel tp-products-panel">
+        <form class="tp-product-filters" method="get" action="{{ path('admin_audit') }}">
+            <label class="tp-filter-search"><i class="bi bi-search"></i><input name="q" value="{{ filters.q }}" type="search" placeholder="E-mail, détail ou IP…" aria-label="Rechercher dans le journal"></label>
+            <select name="action" aria-label="Filtrer par action">
+                <option value="">Toutes les actions</option>
+                {% for action in actions %}<option value="{{ action }}"{{ filters.action == action ? ' selected' }}>{{ labels[action][0]|default(action) }}</option>{% endfor %}
+            </select>
+            <select name="user" aria-label="Filtrer par utilisateur">
+                <option value="0">Tous les utilisateurs</option>
+                {% for item in users %}<option value="{{ item.id_utilisateur }}"{{ filters.user == item.id_utilisateur ? ' selected' }}>{{ item.prenom }} {{ item.nom }} ({{ roleLabels[item.role]|default(item.role) }})</option>{% endfor %}
+            </select>
+            <input class="tp-admin-input tp-date-filter" type="date" name="start" value="{{ filters.start }}" aria-label="Date de début">
+            <input class="tp-admin-input tp-date-filter" type="date" name="end" value="{{ filters.end }}" aria-label="Date de fin">
+            <button type="submit" class="tp-filter-button">Filtrer</button>
+        </form>
+
+        <div class="tp-products-meta"><span><strong>{{ pagination.total }}</strong> événement(s)</span><span>Le journal est en lecture seule.</span></div>
+        <div class="table-responsive">
+            <table class="table tp-admin-table">
+                <thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Détails</th><th>Adresse IP</th></tr></thead>
+                <tbody>
+                {% for entry in entries %}
+                    {% set label = labels[entry.action]|default([entry.action, 'is-info']) %}
+                    <tr>
+                        <td class="text-nowrap">{{ entry.date_action|date('d/m/Y H:i:s') }}</td>
+                        <td>{% if entry.prenom %}<strong>{{ entry.prenom }} {{ entry.nom }}</strong><small>{{ entry.email }}</small>{% else %}<strong>{{ entry.email|default('Inconnu') }}</strong><small>Compte non identifié</small>{% endif %}</td>
+                        <td><span class="tp-audit-pill {{ label[1] }}">{{ label[0] }}</span></td>
+                        <td class="tp-wrap-cell">{{ entry.details|default('—') }}{% if entry.entite %}<small>{{ entry.entite }}{{ entry.id_entite ? ' #' ~ entry.id_entite }}</small>{% endif %}</td>
+                        <td class="text-nowrap">{{ entry.adresse_ip|default('—') }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5" class="tp-empty-cell">Aucun événement ne correspond aux filtres.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if pagination.pages > 1 %}
+            {% set query = app.request.query.all %}
+            <nav class="tp-pagination" aria-label="Pagination du journal">
+                {% if pagination.page > 1 %}<a href="{{ path('admin_audit', query|merge({page: pagination.page - 1})) }}"><i class="bi bi-chevron-left"></i> Précédent</a>{% else %}<span class="is-disabled"><i class="bi bi-chevron-left"></i> Précédent</span>{% endif %}
+                <span>Page {{ pagination.page }} / {{ pagination.pages }}</span>
+                {% if pagination.page < pagination.pages %}<a href="{{ path('admin_audit', query|merge({page: pagination.page + 1})) }}">Suivant <i class="bi bi-chevron-right"></i></a>{% else %}<span class="is-disabled">Suivant <i class="bi bi-chevron-right"></i></span>{% endif %}
+            </nav>
+        {% endif %}
+    </section>
+{% endblock %}

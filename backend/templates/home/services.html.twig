@@ -1,0 +1,72 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nos services — TechnoPlus{% endblock %}
+
+{% block body %}
+    {# ======================= EN-TÊTE ======================= #}
+    <section class="tp-page-hero" aria-labelledby="servicesPageTitle">
+        <div class="tp-hero-glow" aria-hidden="true"></div>
+        <div class="container position-relative text-center">
+            <span class="tp-badge tp-stagger" style="--d:0">
+                <i class="bi bi-grid" aria-hidden="true"></i> <span data-i18n="nav.services">Services</span>
+            </span>
+            <h1 class="tp-hero-title tp-stagger" id="servicesPageTitle" style="--d:1" data-i18n-html="servicespage.title">
+                Ce que <span>TechnoPlus</span> fait pour vous
+            </h1>
+            <p class="tp-hero-sub tp-stagger" style="--d:2" data-i18n="servicespage.intro">
+                De la vente du matériel au suivi de chaque article en stock, voici comment nous travaillons au quotidien.
+            </p>
+        </div>
+    </section>
+
+    {# ======================= CARTES DES SERVICES ======================= #}
+    {% set services = [
+        { icon: 'bi-pc-display',       key: 'sp.sale' },
+        { icon: 'bi-truck',            key: 'sp.suppliers' },
+        { icon: 'bi-box-seam',         key: 'sp.products' },
+        { icon: 'bi-arrow-left-right', key: 'sp.movements' },
+        { icon: 'bi-bell',             key: 'sp.alerts' },
+        { icon: 'bi-clock-history',    key: 'sp.history' },
+        { icon: 'bi-speedometer2',     key: 'sp.dashboard' },
+        { icon: 'bi-robot',            key: 'sp.assistant' }
+    ] %}
+    {# Textes français par défaut (traduits ensuite par main.js) #}
+    {% set fr = {
+        'sp.sale':      ['Vente de matériel informatique', 'Ordinateurs portables, écrans, unités centrales, claviers, souris et imprimantes.', 'Matériel neuf et vérifié', 'Large choix de marques', 'Conseil pour choisir le bon équipement'],
+        'sp.suppliers': ['Relation fournisseurs', 'Nous travaillons avec des fournisseurs fiables pour garder des prix justes.', 'Coordonnées centralisées', 'Achats reliés à chaque fournisseur', 'Réapprovisionnement rapide'],
+        'sp.products':  ['Gestion des produits', 'Chaque article est enregistré avec son prix, sa catégorie et sa quantité.', 'Ajout et modification simples', 'Classement par catégories', 'Recherche instantanée'],
+        'sp.movements': ['Entrées & sorties de stock', 'Chaque réception ou vente met à jour le stock automatiquement.', 'Quantités toujours exactes', 'Aucune saisie en double', 'Suivi en temps réel'],
+        'sp.alerts':    ['Alertes de stock', 'Nous sommes prévenus avant la rupture pour ne jamais vous faire attendre.', 'Seuil minimum par produit', 'Alerte immédiate', 'Commande anticipée'],
+        'sp.history':   ['Historique & traçabilité', 'Tous les mouvements sont datés et conservés.', 'Qui, quoi, quand', 'Contrôle facile des écarts', 'Transparence totale'],
+        'sp.dashboard': ['Tableau de bord', 'Nos indicateurs clés et produits critiques en un coup d’œil.', 'Chiffres en direct', 'Produits à surveiller', 'Décisions plus rapides'],
+        'sp.assistant': ['Assistance IA', 'Un assistant intelligent répond à vos questions à tout moment.', 'Disponible 24 h/24', 'En français, anglais et arabe', 'Réponses immédiates']
+    } %}
+    <section class="tp-section tp-section-navy" aria-labelledby="servicesGridTitle">
+        <div class="container">
+            <h2 class="visually-hidden" id="servicesGridTitle" data-i18n="services.title">Nos services</h2>
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+                {% for s in services %}
+                    {% set txt = fr[s.key] %}
+                    <div class="col">
+                        <article class="tp-service-card tp-service-box reveal" data-reveal="fade-up" style="--delay:{{ loop.index0 * 90 }}ms">
+                            <span class="tp-service-icon"><i class="bi {{ s.icon }}" aria-hidden="true"></i></span>
+                            <h3 class="tp-service-title" data-i18n="{{ s.key }}.title">{{ txt[0] }}</h3>
+                            <p class="tp-service-text" data-i18n="{{ s.key }}.desc">{{ txt[1] }}</p>
+                            <ul class="tp-service-points list-unstyled">
+                                {% for i in 1..3 %}
+                                    <li><i class="bi bi-check2-circle" aria-hidden="true"></i> <span data-i18n="{{ s.key }}.p{{ i }}">{{ txt[i + 1] }}</span></li>
+                                {% endfor %}
+                            </ul>
+                        </article>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="text-center mt-5 reveal" data-reveal="fade-up">
+                <a class="btn tp-btn-cream btn-lg" href="{{ path('app_catalogue') }}">
+                    <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> <span data-i18n="servicespage.cta">Voir le catalogue</span>
+                </a>
+            </div>
+        </div>
+    </section>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}À propos — TechnoPlus{% endblock %}
+
+{% block body %}
+    {# ======================= EN-TÊTE ======================= #}
+    <section class="tp-page-hero" aria-labelledby="aboutTitle">
+        <div class="tp-hero-glow" aria-hidden="true"></div>
+        <div class="container position-relative text-center">
+            <span class="tp-badge tp-stagger" style="--d:0">
+                <i class="bi bi-info-circle" aria-hidden="true"></i> <span data-i18n="nav.about">À propos</span>
+            </span>
+            <h1 class="tp-hero-title tp-stagger" id="aboutTitle" style="--d:1" data-i18n-html="aboutpage.title">
+                Qui est <span>TechnoPlus</span> ?
+            </h1>
+            <p class="tp-hero-sub tp-stagger" style="--d:2" data-i18n="aboutpage.intro">
+                Une entreprise casablancaise spécialisée dans la vente de matériel informatique, qui s'appuie sur une gestion de stock moderne pour servir ses clients sans rupture.
+            </p>
+        </div>
+    </section>
+
+    {# ======================= DESCRIPTION ======================= #}
+    <section class="tp-section tp-section-navy" aria-labelledby="storyTitle">
+        <div class="container">
+            <div class="row g-5 align-items-center">
+                <div class="col-lg-6 reveal" data-reveal="fade-up">
+                    <h2 class="tp-section-title" id="storyTitle" data-i18n="aboutpage.story.title">Notre histoire</h2>
+                    <p class="tp-about-text" data-i18n="aboutpage.story.p1">TechnoPlus est née à Casablanca avec une idée simple : proposer du matériel informatique fiable — ordinateurs portables, écrans, unités centrales, claviers, souris et imprimantes — à des particuliers comme à des entreprises.</p>
+                    <p class="tp-about-text" data-i18n="aboutpage.story.p2">Pour suivre un stock qui bouge chaque jour, nous avons développé notre propre application : elle centralise les produits, les catégories, les fournisseurs et les mouvements de stock, met à jour les quantités automatiquement et nous alerte dès qu'un produit atteint son seuil minimum.</p>
+                </div>
+                <div class="col-lg-6 reveal" data-reveal="fade-up" style="--delay:120ms">
+                    <ul class="tp-about-facts list-unstyled mb-0">
+                        <li><i class="bi bi-geo-alt" aria-hidden="true"></i> <span data-i18n="aboutpage.fact.city">Basée à Casablanca, Maroc</span></li>
+                        <li><i class="bi bi-pc-display" aria-hidden="true"></i> <span data-i18n="aboutpage.fact.hardware">Matériel informatique neuf et garanti</span></li>
+                        <li><i class="bi bi-arrow-repeat" aria-hidden="true"></i> <span data-i18n="aboutpage.fact.stock">Stock suivi en temps réel</span></li>
+                        <li><i class="bi bi-mortarboard" aria-hidden="true"></i> <span data-i18n="aboutpage.fact.team">Projet réalisé par le Groupe 5 – EMSI</span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ======================= MISSION / VISION / VALEURS ======================= #}
+    {% set pillars = [
+        { icon: 'bi-bullseye', key: 'aboutpage.mission', title: 'Notre mission', text: 'Fournir le bon matériel, au bon moment, grâce à un stock toujours à jour.' },
+        { icon: 'bi-eye',      key: 'aboutpage.vision',  title: 'Notre vision',  text: 'Devenir la référence casablancaise du matériel informatique, en alliant conseil humain et outils numériques.' },
+        { icon: 'bi-gem',      key: 'aboutpage.values',  title: 'Nos valeurs',   text: 'Fiabilité, transparence et réactivité envers nos clients comme envers nos fournisseurs.' }
+    ] %}
+    <section class="tp-section" aria-labelledby="pillarsTitle">
+        <div class="container">
+            <div class="tp-section-head reveal" data-reveal="fade-up">
+                <h2 class="tp-section-title" id="pillarsTitle" data-i18n="aboutpage.pillars.title">Ce qui nous guide</h2>
+            </div>
+            <div class="row row-cols-1 row-cols-md-3 g-4">
+                {% for p in pillars %}
+                    <div class="col">
+                        <article class="tp-service-card reveal" data-reveal="fade-up" style="--delay:{{ loop.index0 * 110 }}ms">
+                            <span class="tp-service-icon"><i class="bi {{ p.icon }}" aria-hidden="true"></i></span>
+                            <h3 class="tp-service-title" data-i18n="{{ p.key }}.title">{{ p.title }}</h3>
+                            <p class="tp-service-text" data-i18n="{{ p.key }}.text">{{ p.text }}</p>
+                        </article>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="text-center mt-5 reveal" data-reveal="fade-up">
+                <a class="btn tp-btn-cream btn-lg" href="{{ path('app_services') }}">
+                    <span data-i18n="aboutpage.cta">Découvrir nos services</span> <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+                </a>
+            </div>
+        </div>
+    </section>
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ 'login.title'|trans }} — TechnoPlus{% endblock %}
+{% block body_class %}tp-login-body{% endblock %}
+
+{% block body %}
+    {% set loginErrors = app.flashes('error') %}
+    <section class="tp-login-page{{ loginErrors ? ' is-error' : '' }}" aria-labelledby="loginTitle">
+        <div class="tp-login-decoration" aria-hidden="true">
+            <span class="tp-login-orbit tp-login-orbit-one"></span>
+            <span class="tp-login-orbit tp-login-orbit-two"></span>
+            <i class="bi bi-cpu"></i>
+        </div>
+        <div class="tp-login-content">
+            <a class="tp-login-brand" href="{{ path('app_home') }}">
+                <i class="bi bi-cpu" aria-hidden="true"></i> Techno<span>Plus</span>
+            </a>
+            <p class="tp-login-eyebrow" data-i18n="login.eyebrow">ESPACE SÉCURISÉ</p>
+            <h1 id="loginTitle" data-i18n="login.title">Connectez-vous</h1>
+            <p class="tp-login-intro" data-i18n="login.subtitle">Accédez à votre espace de travail TechnoPlus.</p>
+
+            <div class="tp-login-card">
+                <form method="post" action="{{ path('app_login') }}" id="loginForm" novalidate>
+                    <fieldset class="tp-role-select">
+                        <legend data-i18n="login.role">Je suis</legend>
+                        <div class="tp-role-options" data-selected-role="administrateur">
+                            <button type="button" class="tp-role-option is-active" data-role="administrateur" aria-pressed="true">
+                                <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                                <span data-i18n="login.admin">Administrateur</span>
+                            </button>
+                            <button type="button" class="tp-role-option" data-role="gestionnaire" aria-pressed="false">
+                                <i class="bi bi-person-gear" aria-hidden="true"></i>
+                                <span data-i18n="login.manager">Gestionnaire</span>
+                            </button>
+                            <button type="button" class="tp-role-option" data-role="fournisseur" aria-pressed="false">
+                                <i class="bi bi-truck" aria-hidden="true"></i>
+                                <span data-i18n="login.supplier">Fournisseur</span>
+                            </button>
+                        </div>
+                        <input type="hidden" name="role" id="loginRole" value="administrateur">
+                    </fieldset>
+
+                    {% for error in loginErrors %}
+                        <div class="tp-login-alert" role="alert">
+                            <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ error }}
+                        </div>
+                    {% endfor %}
+                    {% for message in app.flashes('success') %}
+                        <div class="tp-login-alert tp-login-success" role="status">
+                            <i class="bi bi-check-circle" aria-hidden="true"></i> {{ message }}
+                        </div>
+                    {% endfor %}
+
+                    <div class="tp-login-field">
+                        <label for="loginEmail" data-i18n="login.email">Adresse e-mail</label>
+                        <div class="tp-login-input-wrap">
+                            <i class="bi bi-envelope" aria-hidden="true"></i>
+                            <input type="email" id="loginEmail" name="email" value="{{ last_username|default('') }}"
+                                   autocomplete="username" required data-i18n-placeholder="login.email_placeholder"
+                                   placeholder="nom@entreprise.ma">
+                        </div>
+                    </div>
+
+                    <div class="tp-login-field">
+                        <label for="loginPassword" data-i18n="login.password">Mot de passe</label>
+                        <div class="tp-login-input-wrap">
+                            <i class="bi bi-lock" aria-hidden="true"></i>
+                            <input type="password" id="loginPassword" name="password" autocomplete="current-password"
+                                   required data-i18n-placeholder="login.password_placeholder" placeholder="Votre mot de passe">
+                            <button type="button" class="tp-password-toggle" id="togglePassword"
+                                    aria-label="Afficher le mot de passe" data-i18n-aria="login.show_password">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="tp-login-options">
+                        <label class="tp-remember">
+                            <input type="checkbox" name="_remember_me" value="1">
+                            <span data-i18n="login.remember">Se souvenir de moi</span>
+                        </label>
+                        <span class="tp-login-secure"><i class="bi bi-shield-check" aria-hidden="true"></i> <span data-i18n="login.protected">Connexion protégée</span></span>
+                    </div>
+
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+                    <button class="tp-login-submit" type="submit" id="loginSubmit">
+                        <span class="tp-login-submit-label" data-i18n="login.submit">Se connecter</span>
+                        <span class="tp-login-spinner" aria-hidden="true"></span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </button>
+                </form>
+            </div>
+
+            <a class="tp-login-back" href="{{ path('app_home') }}">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> <span data-i18n="login.back">Retour à l’accueil</span>
+            </a>
+        </div>
+        <div class="tp-login-footnote"><i class="bi bi-lock-fill" aria-hidden="true"></i> <span data-i18n="login.footer">Vos données sont protégées et votre rôle est vérifié à chaque connexion.</span></div>
+    </section>
+{% endblock %}
+
+{% block javascripts %}
+    <script src="{{ asset('js/login.js') }}" defer></script>
+{% endblock %}

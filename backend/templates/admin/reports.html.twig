@@ -1,0 +1,53 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block admin_content %}
+    {% set details = {
+        inventaire: {icon: 'bi-boxes', text: 'Tous les produits actifs avec quantités, seuils, statut et valeur du stock (quantité × prix d’achat).'},
+        mouvements: {icon: 'bi-arrow-left-right', text: 'Entrées et sorties sur la période : produit, quantité, fournisseur, utilisateur et motif.'},
+        alertes: {icon: 'bi-exclamation-triangle', text: 'Produits sous le seuil (rupture, critique, faible) + historique complet des alertes.'},
+        commandes: {icon: 'bi-receipt', text: 'Commandes de la période avec étape, montant HT, facture TTC et montant payé.'}
+    } %}
+
+    <div class="tp-page-heading">
+        <div><p class="tp-admin-eyebrow">ANALYSE & EXPORT</p><h1>Rapports & export Excel</h1><p>Téléchargez des rapports .xlsx prêts à imprimer ou à partager.</p></div>
+        <div class="tp-page-date"><i class="bi bi-calendar3"></i> {{ 'now'|date('d/m/Y') }}</div>
+    </div>
+
+    <section class="tp-order-summary" aria-label="Chiffres clés">
+        <div><i class="bi bi-cash-stack"></i><span>Valeur du stock</span><strong>{{ overview.stock_value|number_format(2, ',', ' ') }} <small>MAD</small></strong></div>
+        <div><i class="bi bi-box-seam"></i><span>Produits actifs</span><strong>{{ overview.products }}</strong></div>
+        <div><i class="bi bi-arrow-left-right"></i><span>Mouvements ce mois</span><strong>{{ overview.movements_month }}</strong></div>
+        <div><i class="bi bi-exclamation-triangle"></i><span>Alertes actives</span><strong>{{ overview.alerts }}</strong></div>
+    </section>
+
+    <section class="tp-report-grid">
+        {% for type, report in reports %}
+            <article class="tp-admin-panel tp-report-card" style="--i: {{ loop.index0 }}">
+                <span class="tp-report-icon"><i class="bi {{ details[type].icon }}"></i></span>
+                <h2>{{ report.title }}</h2>
+                <p>{{ details[type].text }}</p>
+                <form method="get" action="{{ path('admin_report_export', {type: type}) }}" class="tp-report-form">
+                    {% if report.period %}
+                        <label>Du<input class="tp-admin-input" type="date" name="start" value="{{ default_start }}" required></label>
+                        <label>Au<input class="tp-admin-input" type="date" name="end" value="{{ default_end }}" required></label>
+                    {% else %}
+                        <p class="tp-form-hint"><i class="bi bi-clock"></i> État en temps réel au moment de l’export.</p>
+                    {% endif %}
+                    <button type="submit" class="tp-admin-primary-button"><i class="bi bi-file-earmark-excel"></i> Exporter en .xlsx</button>
+                </form>
+            </article>
+        {% endfor %}
+    </section>
+
+    <section class="tp-admin-panel">
+        <div class="tp-panel-heading"><div><h2>Derniers exports</h2><p>Chaque export est aussi inscrit dans le journal d’audit.</p></div><i class="bi bi-clock-history"></i></div>
+        <div class="table-responsive"><table class="table tp-admin-table">
+            <thead><tr><th>Fichier</th><th>Format</th><th>Date</th><th>Par</th></tr></thead>
+            <tbody>
+            {% for export in exports %}
+                <tr><td><i class="bi bi-file-earmark-spreadsheet"></i> {{ export.nom_fichier }}</td><td>{{ export.format|upper }}</td><td>{{ export.date_export|date('d/m/Y') }}</td><td>{{ export.prenom }} {{ export.nom }}</td></tr>
+            {% else %}<tr><td colspan="4" class="tp-empty-cell">Aucun export pour l’instant.</td></tr>{% endfor %}
+            </tbody>
+        </table></div>
+    </section>
+{% endblock %}

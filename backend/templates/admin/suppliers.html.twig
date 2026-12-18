@@ -1,0 +1,115 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block admin_content %}
+    <div class="tp-page-heading">
+        <div><p class="tp-admin-eyebrow">PARTENAIRES COMMERCIAUX</p><h1>Fournisseurs</h1><p>Chaque fournisseur est une entreprise disposant de son propre accès sécurisé.</p></div>
+        <button class="tp-admin-primary-button" type="button" data-bs-toggle="modal" data-bs-target="#supplierModal" data-mode="create"><i class="bi bi-plus-lg"></i> Ajouter un fournisseur</button>
+    </div>
+
+    <section class="tp-admin-panel tp-products-panel">
+        <form class="tp-product-filters" method="get" action="{{ path('admin_suppliers') }}" id="supplierFilterForm">
+            <label class="tp-filter-search"><i class="bi bi-search"></i><input name="q" value="{{ filters.q }}" type="search" placeholder="Entreprise, ICE ou e-mail…" aria-label="Rechercher un fournisseur"></label>
+            <select name="city" aria-label="Filtrer par ville"><option value="">Toutes les villes</option>{% for city in cities %}<option value="{{ city }}"{{ filters.city == city ? ' selected' : '' }}>{{ city }}</option>{% endfor %}</select>
+            <select name="status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="active"{{ filters.status == 'active' ? ' selected' : '' }}>Actif</option><option value="inactive"{{ filters.status == 'inactive' ? ' selected' : '' }}>Désactivé</option></select>
+            <button type="submit" class="tp-filter-button">Filtrer</button>
+        </form>
+        <div class="tp-products-meta"><span><strong>{{ suppliers|length }}</strong> entreprise(s)</span><span>Un compte fournisseur désactivé ne peut plus se connecter.</span></div>
+        <div class="table-responsive">
+            <table class="table tp-admin-table">
+                <thead><tr><th>Raison sociale</th><th>ICE</th><th>Contact</th><th>Téléphone</th><th>E-mail professionnel</th><th>Ville</th><th>Produits / commandes</th><th>Statut</th><th>Actions</th></tr></thead>
+                <tbody>
+                {% for supplier in suppliers %}
+                    <tr>
+                        <td><strong>{{ supplier.raison_sociale }}</strong></td>
+                        <td>{{ supplier.ice }}</td>
+                        <td>{{ supplier.personne_contact }}</td>
+                        <td>{{ supplier.telephone }}</td>
+                        <td>{{ supplier.email_professionnel }}</td>
+                        <td>{{ supplier.ville }}</td>
+                        <td>{{ supplier.products_count }} / {{ supplier.orders_count }}</td>
+                        <td><span class="tp-product-status{{ supplier.actif ? '' : ' status-desactive' }}">{{ supplier.actif ? 'Actif' : 'Désactivé' }}</span></td>
+                        <td>
+                            <div class="tp-row-actions">
+                                <a class="tp-row-action" href="{{ path('admin_suppliers', {details: supplier.id_fournisseur}) }}#supplierDetails" title="Détails" aria-label="Détails {{ supplier.raison_sociale }}"><i class="bi bi-eye"></i></a>
+                                <button class="tp-row-action" type="button" title="Modifier / réinitialiser le mot de passe"
+                                        data-bs-toggle="modal" data-bs-target="#supplierModal" data-mode="edit"
+                                        data-id="{{ supplier.id_fournisseur }}" data-company="{{ supplier.raison_sociale }}"
+                                        data-ice="{{ supplier.ice }}" data-contact="{{ supplier.personne_contact }}"
+                                        data-phone="{{ supplier.telephone }}" data-email="{{ supplier.email_professionnel }}"
+                                        data-address="{{ supplier.adresse }}" data-city="{{ supplier.ville }}"><i class="bi bi-pencil"></i></button>
+                                <form method="post" action="{{ path('admin_supplier_toggle', {id: supplier.id_fournisseur}) }}"
+                                      data-confirm="{{ supplier.actif ? 'Désactiver' : 'Activer' }} l’accès de {{ supplier.raison_sociale }} ?">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('supplier_status_' ~ supplier.id_fournisseur) }}">
+                                    <button class="tp-row-action{{ supplier.actif ? ' is-danger' : '' }}" type="submit" title="{{ supplier.actif ? 'Désactiver le compte' : 'Activer le compte' }}">
+                                        <i class="bi {{ supplier.actif ? 'bi-person-slash' : 'bi-person-check' }}"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="9" class="tp-empty-cell">Aucun fournisseur ne correspond aux filtres.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="modal fade tp-admin-modal" id="supplierModal" tabindex="-1" aria-labelledby="supplierModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <form method="post" action="{{ path('admin_supplier_save') }}" id="supplierForm">
+                    <div class="modal-header"><div><p class="tp-admin-eyebrow">COMPTE ENTREPRISE</p><h2 class="modal-title fs-5" id="supplierModalTitle">Ajouter un fournisseur</h2></div><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+                    <div class="modal-body">
+                        <input type="hidden" name="_token" value="{{ csrf_token('supplier_save') }}">
+                        <input type="hidden" name="id_fournisseur" id="supplierId" value="0">
+                        <div class="tp-product-form-grid">
+                            <label class="tp-field-wide">Raison sociale<input class="tp-admin-input" name="raison_sociale" id="supplierCompany" maxlength="150" required></label>
+                            <label>ICE<input class="tp-admin-input" name="ice" id="supplierIce" maxlength="30" required></label>
+                            <label>Téléphone<input class="tp-admin-input" name="telephone" id="supplierPhone" maxlength="30" type="tel" required></label>
+                            <label>Personne de contact<input class="tp-admin-input" name="personne_contact" id="supplierContact" maxlength="100" required></label>
+                            <label>E-mail professionnel<input class="tp-admin-input" name="email_professionnel" id="supplierEmail" maxlength="150" type="email" required></label>
+                            <label>Adresse<input class="tp-admin-input" name="adresse" id="supplierAddress" maxlength="255" required></label>
+                            <label>Ville<input class="tp-admin-input" name="ville" id="supplierCity" maxlength="100" required></label>
+                            <label class="tp-field-wide">Mot de passe provisoire
+                                <span class="tp-password-input">
+                                    <input class="tp-admin-input" name="mot_de_passe" id="supplierPassword" type="password" minlength="12" autocomplete="new-password">
+                                    <button type="button" class="tp-password-action" id="supplierPasswordToggle" aria-label="Afficher le mot de passe"><i class="bi bi-eye"></i></button>
+                                    <button type="button" class="tp-password-generate" id="supplierPasswordGenerate"><i class="bi bi-stars"></i> Générer</button>
+                                </span>
+                                <small class="tp-form-hint" id="supplierPasswordHint">Obligatoire à la création (12 caractères minimum). Le fournisseur devra le changer à la première connexion.</small>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="tp-modal-cancel" data-bs-dismiss="modal">Annuler</button><button type="submit" class="tp-modal-confirm"><i class="bi bi-check2"></i> Enregistrer</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {% if details %}
+        <div class="offcanvas offcanvas-end tp-supplier-offcanvas show" tabindex="-1" id="supplierDetails" aria-labelledby="supplierDetailsTitle" style="visibility: visible;" data-bs-backdrop="false">
+            <div class="offcanvas-header">
+                <div><p class="tp-admin-eyebrow">FICHE FOURNISSEUR</p><h2 class="offcanvas-title" id="supplierDetailsTitle">{{ details.raison_sociale }}</h2></div>
+                <a class="tp-row-action" href="{{ path('admin_suppliers') }}" aria-label="Fermer"><i class="bi bi-x-lg"></i></a>
+            </div>
+            <div class="offcanvas-body">
+                <div class="tp-supplier-detail-grid">
+                    <span>ICE<strong>{{ details.ice }}</strong></span><span>Contact<strong>{{ details.personne_contact }}</strong></span>
+                    <span>Téléphone<strong>{{ details.telephone }}</strong></span><span>E-mail<strong>{{ details.email_professionnel }}</strong></span>
+                    <span>Adresse<strong>{{ details.adresse }}, {{ details.ville }}</strong></span>
+                    <span>Compte<strong>{{ details.account_active ? 'Actif' : 'Désactivé' }}{{ details.must_change_password ? ' · mot de passe à changer' : '' }}</strong></span>
+                    <span class="tp-paid-total">Total payé<strong>{{ details.total_paid|number_format(2, ',', ' ') }} MAD</strong></span>
+                </div>
+                <h3>Produits fournis</h3>
+                {% for product in details.products %}<div class="tp-supplier-detail-row"><span>{{ product.nom }}<small>{{ product.reference }}</small></span><strong>{{ product.stock_actuel }}</strong></div>{% else %}<p class="tp-empty-cell">Aucun produit associé.</p>{% endfor %}
+                <h3>Historique des commandes</h3>
+                {% for order in details.orders %}<div class="tp-supplier-detail-row"><span>{{ order.reference }}<small>{{ order.date_commande|date('d/m/Y') }} · étape {{ order.etape }}/7</small></span><strong>{{ order.montant_total|number_format(2, ',', ' ') }} MAD</strong></div>{% else %}<p class="tp-empty-cell">Aucune commande enregistrée.</p>{% endfor %}
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block admin_javascripts %}
+    <script src="{{ asset('js/admin-suppliers.js') }}" defer></script>
+{% endblock %}

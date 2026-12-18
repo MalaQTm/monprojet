@@ -1,0 +1,144 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    {# Photos du carrousel 3D (Unsplash, licence gratuite) #}
+    {% set unsplash = '?auto=format&fit=crop&w=600&q=80' %}
+    {% set cards = [
+        { key: 'card.laptops',   url: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853', label: 'Ordinateurs portables' },
+        { key: 'card.notebooks', url: 'https://images.unsplash.com/photo-1531297484001-80022131f5a1', label: 'PC portables' },
+        { key: 'card.screens',   url: 'https://images.unsplash.com/photo-1593640408182-31c70c8268f5', label: 'Écrans' },
+        { key: 'card.kbmouse',   url: 'https://images.unsplash.com/photo-1551739440-5dd934d3a94a',  label: 'Claviers & souris' },
+        { key: 'card.mice',      url: 'https://images.unsplash.com/photo-1722437697582-18710e8ebda9', label: 'Souris' },
+        { key: 'card.printers',  url: 'https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6', label: 'Imprimantes' },
+        { key: 'card.towers',    url: 'https://images.unsplash.com/photo-1587302912306-cf1ed9c33146', label: 'Unités centrales' },
+        { key: 'card.desks',     url: 'https://images.unsplash.com/photo-1593640495253-23196b27a87f', label: 'Postes complets' }
+    ] %}
+    {# Image de rechange si une photo ne se charge pas #}
+    {% set fallback = 'https://images.unsplash.com/photo-1577375729078-820d5283031c' ~ unsplash %}
+
+    {# ======================= HERO ======================= #}
+    <section class="tp-hero" id="accueil" aria-labelledby="heroTitle">
+        <canvas class="tp-stars" id="stars" aria-hidden="true"></canvas>
+        <div class="tp-hero-glow" aria-hidden="true"></div>
+
+        <div class="container position-relative">
+            <div class="row align-items-center g-5 tp-hero-row">
+                {# ----- Texte ----- #}
+                <div class="col-lg-6 text-center text-lg-start">
+                    <span class="tp-badge tp-stagger" style="--d:0">
+                        <i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="hero.badge">Gestion de stock intelligente</span>
+                    </span>
+                    <h1 class="tp-hero-title tp-stagger" id="heroTitle" style="--d:1" data-i18n-html="hero.title">
+                        Votre matériel informatique, <span>parfaitement maîtrisé</span>
+                    </h1>
+                    <p class="tp-hero-sub tp-stagger" style="--d:2" data-i18n="hero.subtitle">
+                        Produits, fournisseurs, entrées et sorties : TechnoPlus suit chaque article de votre stock en temps réel et vous prévient avant la rupture.
+                    </p>
+                    <div class="d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start tp-stagger" style="--d:3">
+                        <a class="btn tp-btn-cream btn-lg" href="{{ path('app_login') }}">
+                            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> <span data-i18n="nav.login">Se connecter</span>
+                        </a>
+                        <a class="btn tp-btn-outline btn-lg" href="#services">
+                            <span data-i18n="hero.cta2">Découvrir nos services</span> <i class="bi bi-arrow-down-short" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </div>
+
+                {# ----- Carrousel 3D en anneau ----- #}
+                <div class="col-lg-6">
+                    <div class="tp-ring-scene" id="ringScene" role="region" aria-roledescription="carrousel"
+                         data-i18n-aria="hero.ring" aria-label="Carrousel 3D de notre matériel informatique">
+                        <div class="tp-ring" id="ring">
+                            {% for card in cards %}
+                                <figure class="tp-card" style="--i:{{ loop.index0 }}">
+                                    <div class="tp-card-inner">
+                                        <img src="{{ card.url ~ unsplash }}" alt="{{ card.label }}" data-i18n-alt="{{ card.key }}"
+                                             loading="lazy" draggable="false" width="600" height="800"
+                                             onerror="this.onerror=null;this.src='{{ fallback }}';">
+                                        <figcaption data-i18n="{{ card.key }}">{{ card.label }}</figcaption>
+                                    </div>
+                                </figure>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <p class="tp-ring-hint"><i class="bi bi-hand-index" aria-hidden="true"></i> <span data-i18n="hero.hint">Faites glisser pour faire tourner</span></p>
+                </div>
+            </div>
+        </div>
+
+        <a class="tp-scroll-cue" href="#services" data-i18n-aria="hero.cta2" aria-label="Découvrir nos services">
+            <i class="bi bi-chevron-double-down" aria-hidden="true"></i>
+        </a>
+    </section>
+
+    {# ======================= SERVICES ======================= #}
+    {% set services = [
+        { icon: 'bi-box-seam',         key: 'svc.products',   title: 'Produits',            text: 'Ajoutez, modifiez et retrouvez chaque article avec son prix, sa catégorie et sa quantité.' },
+        { icon: 'bi-tags',             key: 'svc.categories', title: 'Catégories',          text: 'Classez votre matériel : portables, écrans, claviers, imprimantes, accessoires…' },
+        { icon: 'bi-truck',            key: 'svc.suppliers',  title: 'Fournisseurs',        text: 'Centralisez les coordonnées de vos fournisseurs et reliez-les à vos achats.' },
+        { icon: 'bi-arrow-left-right', key: 'svc.movements',  title: 'Entrées & sorties',   text: 'Chaque réception ou vente met à jour le stock automatiquement.' },
+        { icon: 'bi-bell',             key: 'svc.alerts',     title: 'Alertes',             text: 'Soyez prévenu dès qu’un produit atteint son seuil minimum.' },
+        { icon: 'bi-clock-history',    key: 'svc.history',    title: 'Historique',          text: 'Consultez la trace datée de tous les mouvements de stock.' },
+        { icon: 'bi-speedometer2',     key: 'svc.dashboard',  title: 'Tableau de bord',     text: 'Visualisez en un coup d’œil vos indicateurs et produits critiques.' }
+    ] %}
+    <section class="tp-section tp-section-navy" id="services" aria-labelledby="servicesTitle">
+        <div class="container">
+            <div class="tp-section-head reveal" data-reveal="fade-up">
+                <div class="d-flex align-items-center justify-content-center gap-3">
+                    <h2 class="tp-section-title mb-0" id="servicesTitle" data-i18n="services.title">Nos services</h2>
+                    {# Source : https://assets-v2.lottiefiles.com/a/6ed9ba9e-118a-11ee-9744-37e991b0bb84/N93JPJRXLs.lottie #}
+                    <dotlottie-wc class="tp-title-lottie" src="{{ asset('animations/boxes.lottie') }}" autoplay loop aria-hidden="true"></dotlottie-wc>
+                </div>
+                <p class="tp-section-sub" data-i18n="services.subtitle">Sept modules pensés pour suivre votre stock du fournisseur jusqu'au client.</p>
+            </div>
+
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4 justify-content-center">
+                {% for s in services %}
+                    <div class="col">
+                        <article class="tp-service-card reveal" data-reveal="fade-up" style="--delay:{{ loop.index0 * 90 }}ms">
+                            <span class="tp-service-icon"><i class="bi {{ s.icon }}" aria-hidden="true"></i></span>
+                            <h3 class="tp-service-title" data-i18n="{{ s.key }}.short">{{ s.title }}</h3>
+                            <p class="tp-service-text" data-i18n="{{ s.key }}.desc">{{ s.text }}</p>
+                        </article>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+
+    {# ======================= COMMUNAUTÉ ======================= #}
+    {% set members = [
+        { name: 'Yasmine Mahroug',   initials: 'YM' },
+        { name: 'Hanane Echhroiki',  initials: 'HE' },
+        { name: 'Malak Tamrani',     initials: 'MT' },
+        { name: 'Fatima Zahra Hofr', initials: 'FH' }
+    ] %}
+    <section class="tp-section" id="communaute" aria-labelledby="communityTitle">
+        <div class="container">
+            <div class="tp-section-head reveal" data-reveal="fade-up">
+                <h2 class="tp-section-title" id="communityTitle" data-i18n="community.title">Notre communauté</h2>
+                <p class="tp-section-sub" data-i18n="community.subtitle">L'équipe du Groupe 5 – EMSI</p>
+            </div>
+
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+                {% for m in members %}
+                    <div class="col">
+                        <div class="reveal h-100" data-reveal="zoom-in" style="--delay:{{ loop.index0 * 110 }}ms">
+                            <article class="tp-member-card tp-tilt">
+                                <div class="tp-avatar" aria-hidden="true"><span>{{ m.initials }}</span></div>
+                                <h3 class="tp-member-name">{{ m.name }}</h3>
+                                <p class="tp-member-role" data-i18n="community.role">Étudiante – Ingénierie Informatique &amp; Réseaux</p>
+                                <div class="tp-member-links">
+                                    {# Remplacer « # » par les vrais profils #}
+                                    <a href="#" aria-label="GitHub – {{ m.name }}"><i class="bi bi-github" aria-hidden="true"></i></a>
+                                    <a href="#" aria-label="LinkedIn – {{ m.name }}"><i class="bi bi-linkedin" aria-hidden="true"></i></a>
+                                </div>
+                            </article>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+{% endblock %}

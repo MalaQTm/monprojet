@@ -1,0 +1,59 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block admin_content %}
+    <div class="tp-page-heading">
+        <div><p class="tp-admin-eyebrow">ORGANISATION DU CATALOGUE</p><h1>Catégories</h1><p>Classez les produits par famille et suivez leur contenu.</p></div>
+        <button class="tp-admin-primary-button" type="button" data-bs-toggle="modal" data-bs-target="#categoryModal" data-mode="create"><i class="bi bi-plus-lg"></i> Ajouter une catégorie</button>
+    </div>
+
+    <section class="tp-category-grid">
+        {% for category in categories %}
+            <article class="tp-admin-panel tp-category-card">
+                <div class="tp-category-card-head">
+                    <span class="tp-module-icon"><i class="bi bi-tags"></i></span>
+                    <div class="tp-row-actions">
+                        <button class="tp-row-action" type="button" title="Modifier" aria-label="Modifier {{ category.nom }}"
+                                data-bs-toggle="modal" data-bs-target="#categoryModal" data-mode="edit"
+                                data-id="{{ category.id_categorie }}" data-name="{{ category.nom }}"
+                                data-description="{{ category.description|default('') }}"><i class="bi bi-pencil"></i></button>
+                        <form method="post" action="{{ path('admin_category_delete', {id: category.id_categorie}) }}"
+                              data-confirm="Supprimer la catégorie « {{ category.nom }} » ?">
+                            <input type="hidden" name="_token" value="{{ csrf_token('category_delete_' ~ category.id_categorie) }}">
+                            <button class="tp-row-action is-danger" type="submit" title="{{ category.products_count > 0 ? 'Suppression refusée : des produits sont liés' : 'Supprimer' }}"
+                                    aria-label="Supprimer {{ category.nom }}"{{ category.products_count > 0 ? ' disabled' : '' }}
+                                    data-bs-toggle="tooltip"><i class="bi bi-trash3"></i></button>
+                        </form>
+                    </div>
+                </div>
+                <h2>{{ category.nom }}</h2>
+                <p>{{ category.description|default('Aucune description.') }}</p>
+                <span class="tp-category-count"><i class="bi bi-box-seam"></i> {{ category.products_count }} produit(s) actif(s)</span>
+            </article>
+        {% else %}
+            <div class="tp-admin-panel tp-empty-cell">Aucune catégorie enregistrée.</div>
+        {% endfor %}
+    </section>
+
+    <div class="modal fade tp-admin-modal" id="categoryModal" tabindex="-1" aria-labelledby="categoryModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" action="{{ path('admin_category_save') }}" id="categoryForm">
+                    <div class="modal-header"><h2 class="modal-title fs-5" id="categoryModalTitle">Ajouter une catégorie</h2><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+                    <div class="modal-body">
+                        <input type="hidden" name="_token" value="{{ csrf_token('category_save') }}">
+                        <input type="hidden" name="id_categorie" id="categoryId" value="0">
+                        <div class="tp-product-form-grid">
+                            <label class="tp-field-wide">Nom<input class="tp-admin-input" name="nom" id="categoryName" maxlength="100" required></label>
+                            <label class="tp-field-wide">Description<textarea class="tp-admin-input" name="description" id="categoryDescription" rows="3"></textarea></label>
+                        </div>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="tp-modal-cancel" data-bs-dismiss="modal">Annuler</button><button type="submit" class="tp-modal-confirm">Enregistrer</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block admin_javascripts %}
+    <script src="{{ asset('js/admin-categories.js') }}" defer></script>
+{% endblock %}

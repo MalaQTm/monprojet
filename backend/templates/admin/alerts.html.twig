@@ -1,0 +1,55 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block admin_content %}
+    {% set criticalCount = 0 %}
+    {% set emptyCount = 0 %}
+    {% for alert in alerts %}
+        {% if alert.stock_actuel == 0 %}{% set emptyCount = emptyCount + 1 %}{% endif %}
+        {% if alert.stock_actuel > 0 and alert.stock_min > 0 and alert.stock_actuel * 2 <= alert.stock_min %}{% set criticalCount = criticalCount + 1 %}{% endif %}
+    {% endfor %}
+    <div class="tp-page-heading"><div><p class="tp-admin-eyebrow">SURVEILLANCE AUTOMATIQUE</p><h1>Alertes de stock</h1><p>Les produits en dessous de leur seuil apparaissent ici jusqu’au réapprovisionnement.</p></div></div>
+
+    <div class="tp-alert-summary">
+        <div><span class="tp-alert-indicator is-empty"></span><span>Rupture</span><strong>{{ emptyCount }}</strong></div>
+        <div><span class="tp-alert-indicator is-critical"></span><span>Critique</span><strong>{{ criticalCount }}</strong></div>
+        <div><span class="tp-alert-indicator"></span><span>Faible</span><strong>{{ alerts|length - emptyCount - criticalCount }}</strong></div>
+    </div>
+
+    <section class="tp-alert-cards">
+        {% for alert in alerts %}
+            {% set level = alert.stock_actuel == 0 ? 'rupture' : (alert.stock_min > 0 and alert.stock_actuel * 2 <= alert.stock_min ? 'critique' : 'faible') %}
+            {% set progressWidth = alert.stock_min > 0 ? (alert.stock_actuel / alert.stock_min * 100) : 0 %}
+            <article class="tp-admin-panel tp-stock-alert-card alert-{{ level }}">
+                <div class="tp-stock-alert-top"><span class="tp-alert-level"><i class="tp-alert-indicator{{ level == 'rupture' ? ' is-empty' : (level == 'critique' ? ' is-critical' : '') }}"></i>{{ level|capitalize }}</span><span class="tp-product-reference">{{ alert.reference }}</span></div>
+                <h2>{{ alert.nom }}</h2>
+                <p>{{ alert.categorie|default('Sans catégorie') }} · {{ alert.fournisseur|default('Fournisseur non défini') }}</p>
+                <div class="tp-alert-stock-values"><span>Stock actuel <strong>{{ alert.stock_actuel }}</strong></span><span>Seuil <strong>{{ alert.stock_min }}</strong></span></div>
+                <div class="tp-alert-progress"><span style="width: {{ progressWidth }}%"></span></div>
+                <div class="tp-alert-card-actions">
+                    <form class="tp-inline-threshold" method="post" action="{{ path('admin_alert_threshold', {id: alert.id_produit}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('alert_threshold_' ~ alert.id_produit) }}">
+                        <label for="threshold-{{ alert.id_produit }}">Seuil</label>
+                        <input id="threshold-{{ alert.id_produit }}" name="stock_min" type="number" min="0" step="1" value="{{ alert.stock_min }}" required>
+                        <button type="submit" title="Enregistrer le seuil" aria-label="Enregistrer le seuil"><i class="bi bi-check2"></i></button>
+                    </form>
+                    <form method="post" action="{{ path('admin_alert_order', {id: alert.id_produit}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('alert_order_' ~ alert.id_produit) }}">
+                        <button class="tp-alert-order-button" type="submit"><i class="bi bi-cart-plus"></i> Commander</button>
+                    </form>
+                </div>
+            </article>
+        {% else %}
+            <div class="tp-admin-panel tp-no-alerts"><i class="bi bi-check2-circle"></i><h2>Aucune alerte active</h2><p>Tous les produits actifs sont au-dessus de leur seuil minimum.</p></div>
+        {% endfor %}
+    </section>
+
+    <section class="tp-admin-panel tp-alert-history-panel">
+        <div class="tp-panel-heading"><div><h2>Historique des alertes</h2><p>Début et résolution des périodes d’alerte</p></div><i class="bi bi-clock-history"></i></div>
+        <div class="table-responsive"><table class="table tp-admin-table">
+            <thead><tr><th>Produit</th><th>Référence</th><th>Stock au déclenchement</th><th>Seuil au déclenchement</th><th>Début</th><th>Résolution</th><th>État</th></tr></thead>
+            <tbody>{% for item in history %}
+                <tr><td><strong>{{ item.nom }}</strong></td><td>{{ item.reference }}</td><td>{{ item.quantite_entree }}</td><td>{{ item.seuil_entree }}</td><td>{{ item.date_debut|date('d/m/Y H:i') }}</td><td>{{ item.date_fin ? item.date_fin|date('d/m/Y H:i') : '—' }}</td><td><span class="tp-product-status{{ item.date_fin ? '' : ' status-faible' }}">{{ item.date_fin ? 'Résolue' : 'Active' }}</span></td></tr>
+            {% else %}<tr><td colspan="7" class="tp-empty-cell">Aucun historique d’alerte.</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </section>
+{% endblock %}

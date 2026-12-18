@@ -1,0 +1,138 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ page_title|default('Administration') }} — TechnoPlus{% endblock %}
+{% block body_class %}tp-admin-body{% endblock %}
+{% block public_navigation %}{% endblock %}
+{% block public_footer %}{% endblock %}
+{% block public_chat %}{% endblock %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    {% block admin_stylesheets %}{% endblock %}
+{% endblock %}
+
+{% block body %}
+    {% set menuItems = [
+        {slug: 'dashboard', title: 'Tableau de bord', icon: 'bi-grid-1x2-fill', route: 'admin_dashboard'},
+        {slug: 'produits', title: 'Produits', icon: 'bi-box-seam', route: 'admin_products'},
+        {slug: 'categories', title: 'Catégories', icon: 'bi-tags', route: 'admin_categories'},
+        {slug: 'fournisseurs', title: 'Fournisseurs', icon: 'bi-buildings', route: 'admin_suppliers'},
+        {slug: 'mouvements', title: 'Mouvements de stock', icon: 'bi-arrow-left-right', route: 'admin_movements'},
+        {slug: 'alertes', title: 'Alertes de stock', icon: 'bi-bell', route: 'admin_alerts'},
+        {slug: 'commandes', title: 'Commandes', icon: 'bi-receipt', route: 'admin_orders'},
+        {slug: 'rapports', title: 'Rapports & export Excel', icon: 'bi-file-earmark-spreadsheet', route: 'admin_reports'},
+        {slug: 'audit', title: 'Audit général', icon: 'bi-shield-check', route: 'admin_audit'},
+        {slug: 'profil', title: 'Mon profil', icon: 'bi-person-circle', route: 'admin_profile'}
+    ] %}
+    <div class="tp-admin-shell" id="adminShell">
+        <div class="tp-admin-overlay" id="adminOverlay"></div>
+        <aside class="tp-admin-sidebar" id="adminSidebar">
+            <a href="{{ path('admin_dashboard') }}" class="tp-admin-brand">
+                <span class="tp-admin-brand-icon"><i class="bi bi-cpu"></i></span>
+                <span class="tp-admin-brand-text">Techno<span>Plus</span><small>STOCK MANAGEMENT</small></span>
+            </a>
+            <button type="button" class="tp-sidebar-collapse" id="sidebarCollapse" aria-label="Replier le menu" title="Replier le menu">
+                <i class="bi bi-layout-sidebar-inset"></i>
+            </button>
+            <nav class="tp-admin-nav" aria-label="Menu d’administration">
+                <span class="tp-nav-label">MENU PRINCIPAL</span>
+                {% for item in menuItems %}
+                    <a class="tp-admin-nav-link{{ active_section == item.slug ? ' is-active' : '' }}"
+                       href="{{ path(item.route) }}"
+                       title="{{ item.title }}" data-bs-toggle="tooltip" data-bs-placement="right">
+                        <i class="bi {{ item.icon }}" aria-hidden="true"></i>
+                        <span>{{ item.title }}</span>
+                        {% if item.slug == 'alertes' and alert_count > 0 %}
+                            <b class="tp-nav-badge">{{ alert_count }}</b>
+                        {% endif %}
+                    </a>
+                {% endfor %}
+            </nav>
+            <div class="tp-sidebar-bottom">
+                <a class="tp-admin-nav-link" href="{{ path('app_logout') }}" title="Déconnexion">
+                    <i class="bi bi-box-arrow-left" aria-hidden="true"></i><span>Déconnexion</span>
+                </a>
+                <div class="tp-sidebar-user">
+                    <span class="tp-user-avatar">{{ user.displayName|default('A')|slice(0, 1)|upper }}</span>
+                    <span class="tp-sidebar-user-text"><strong>{{ user.displayName|default('Administrateur') }}</strong><small>Administrateur</small></span>
+                </div>
+            </div>
+        </aside>
+
+        <div class="tp-admin-main">
+            <header class="tp-admin-topbar">
+                <button type="button" id="mobileMenuToggle" class="tp-icon-button tp-mobile-toggle" aria-label="Ouvrir le menu">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div class="tp-admin-breadcrumb"><span>TechnoPlus</span><i class="bi bi-chevron-right"></i><strong>{{ page_title|default('Administration') }}</strong></div>
+                <form class="tp-admin-search" method="get" action="{{ path('admin_products') }}" role="search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" name="q" placeholder="Rechercher un produit ou une référence…" aria-label="Rechercher un produit ou une référence">
+                    <kbd>⌘ K</kbd>
+                </form>
+                <div class="tp-topbar-actions">
+                    <div class="dropdown">
+                        <button class="tp-icon-button tp-notification-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+                            <i class="bi bi-bell"></i>
+                            {% if unread_notifications > 0 %}<span class="tp-notification-dot">{{ unread_notifications }}</span>{% endif %}
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end tp-notification-menu">
+                            <div class="tp-notification-head"><strong>Notifications</strong><span>{{ unread_notifications }} non lue(s)</span></div>
+                            {% for notification in notifications %}
+                                <div class="tp-notification-item">
+                                    <i class="bi bi-bell"></i>
+                                    <span>{{ notification.message }}<small>{{ notification.date_creation|date('d/m/Y H:i') }}</small></span>
+                                </div>
+                            {% else %}
+                                <p class="tp-notification-empty">Aucune notification.</p>
+                            {% endfor %}
+                            {% if unread_notifications > 0 %}
+                                <form method="post" action="{{ path('admin_notifications_read') }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('notifications_read') }}">
+                                    <button class="tp-notification-read" type="submit">Tout marquer comme lu</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="dropdown">
+                        <button class="tp-profile-button" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="tp-user-avatar">{{ user.displayName|default('A')|slice(0, 1)|upper }}</span>
+                            <span class="tp-profile-name">{{ user.displayName|default('Administrateur') }}<small>Administrateur</small></span>
+                            <i class="bi bi-chevron-down"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end tp-profile-menu">
+                            <li><a class="dropdown-item" href="{{ path('admin_profile') }}"><i class="bi bi-person"></i> Mon profil</a></li>
+                            <li><a class="dropdown-item" href="{{ path('app_change_password') }}"><i class="bi bi-key"></i> Modifier le mot de passe</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ path('app_logout') }}"><i class="bi bi-box-arrow-left"></i> Déconnexion</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+
+            <div class="tp-admin-content">
+                {% for message in app.flashes('success') %}
+                    <div class="tp-admin-toast tp-toast-success" role="status"><i class="bi bi-check-circle"></i>{{ message }}</div>
+                {% endfor %}
+                {% for message in app.flashes('error') %}
+                    <div class="tp-admin-toast tp-toast-error" role="alert"><i class="bi bi-exclamation-circle"></i>{{ message }}</div>
+                {% endfor %}
+                {% block admin_content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+    <div class="modal fade tp-admin-modal" id="confirmActionModal" tabindex="-1" aria-labelledby="confirmActionTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header"><h2 class="modal-title fs-5" id="confirmActionTitle">Confirmer l’action</h2><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+                <div class="modal-body" id="confirmActionMessage">Confirmez-vous cette action ?</div>
+                <div class="modal-footer"><button type="button" class="tp-modal-cancel" data-bs-dismiss="modal">Annuler</button><button type="button" class="tp-modal-confirm" id="confirmActionButton">Confirmer</button></div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block javascripts %}
+    <script src="{{ asset('js/admin.js') }}" defer></script>
+    {% block admin_javascripts %}{% endblock %}
+{% endblock %}
