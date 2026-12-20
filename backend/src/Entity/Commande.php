@@ -217,4 +217,13 @@ class Commande
     {
         return in_array($this->statut, [self::STATUT_LIVREE, self::STATUT_ANNULEE], true);
     }
+
+    public function isEnRetard(?\DateTimeImmutable $aujourdhui = null): bool
+    {
+        $datePrevue = $this->livraison?->getDatePrevue();
+
+        return $datePrevue !== null
+            && $datePrevue < ($aujourdhui ?? new \DateTimeImmutable('today'))
+            && !$this->isCloturee();
+    }
 }

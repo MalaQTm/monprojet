@@ -6,6 +6,8 @@ use App\Entity\Commande;
 use App\Entity\Paiement;
 use App\Form\CommandeType;
 use App\Form\PaiementType;
+use App\Form\RelanceFournisseurType;
+use App\Exception\EmailDeliveryException;
 use App\Pagination\Pagination;
 use App\Repository\CommandeRepository;
 use App\Repository\FournisseurRepository;
@@ -103,10 +105,31 @@ class CommandeController extends AbstractApiController
         if (!$formulaire->isValid()) {
             return $this->erreursFormulaire($formulaire);
         }
-        $this->service->enregistrerPaiement($commande, $paiement);
+        try {
+            $this->service->enregistrerPaiement($commande, $paiement);
+        } catch (EmailDeliveryException $exception) {
+            return $this->refus('Le paiement est enregistré, mais l’e-mail de confirmation n’a pas été envoyé. '.$exception->getMessage(), Response::HTTP_SERVICE_UNAVAILABLE);
+        }
 
         return $this->succes('Le paiement a été enregistré.', [
             'commande' => $this->normaliseur()->commandeDetail($commande),
         ], Response::HTTP_CREATED);
+    }
+
+    #[Route('/{id}/relance-fournisseur', name: 'api_commande_relance_fournisseur', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function relancerFournisseur(Request $request, Commande $commande): JsonResponse
+    {
+        $formulaire = $this->soumettre(RelanceFournisseurType::class, null, $this->donnees($request));
+        if (!$formulaire->isValid()) {
+            return $this->erreursFormulaire($formulaire);
+        }
+
+        try {
+            $this->service->envoyerRelanceFournisseur($commande, $this->getUtilisateur(), (string) $formulaire->get('message')->getData());
+        } catch (EmailDeliveryException $exception) {
+            return $this->refus('Le message n’a pas été envoyé. '.$exception->getMessage(), Response::HTTP_SERVICE_UNAVAILABLE);
+        }
+
+        return $this->succes(sprintf('La demande de suivi a été envoyée à %s.', $commande->getFournisseur()?->getNomEntreprise()));
     }
 }

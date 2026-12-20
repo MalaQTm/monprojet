@@ -190,6 +190,7 @@ class Normaliseur
                 'annulable' => $c->isAnnulable(),
                 'receptionnable' => $c->isReceptionnable(),
                 'cloturee' => $c->isCloturee(),
+                'enRetard' => $c->isEnRetard(),
             ],
         ];
     }

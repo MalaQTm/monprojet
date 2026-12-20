@@ -244,6 +244,24 @@ export async function pageCommande({ params }) {
             <button type="button" class="btn btn-light" data-imprimer><i class="bi bi-printer me-1"></i>Imprimer</button>`,
         contenu: html`
         <div class="card mb-3"><div class="card-body pb-1">${etapesCommande(c)}</div></div>
+        ${c.actions.enRetard ? html`<form id="formulaireRelance" class="card border-warning mb-3">
+            <div class="card-header text-warning-emphasis"><i class="bi bi-exclamation-triangle me-2"></i>Livraison en retard</div>
+            <div class="card-body">
+                <p class="small text-secondary">La livraison était prévue le ${date(c.datePrevue)}. Votre message sera envoyé au fournisseur, avec une copie à l’administrateur.</p>
+                ${zoneErreurs()}
+                ${champ({
+                    nom: 'message',
+                    label: 'Message au fournisseur',
+                    type: 'textarea',
+                    valeur: `Bonjour, la livraison de la commande ${c.reference} était prévue le ${date(c.datePrevue)}. Pourriez-vous nous communiquer son état actuel et une nouvelle date de livraison estimée ? Merci.`,
+                    requis: true,
+                    lignes: 4,
+                    aide: 'Le message sera envoyé par e-mail et une copie sera adressée à l’administrateur.',
+                    attrs: html`minlength="10" maxlength="2000"`,
+                })}
+                <button type="submit" class="btn btn-warning"><i class="bi bi-envelope me-1"></i>Envoyer la demande de suivi</button>
+            </div>
+        </form>` : ''}
         <div class="row g-3">
             <div class="col-lg-8">
                 ${detailCommande(c)}
@@ -324,7 +342,25 @@ export async function pageCommande({ params }) {
     const formulairePaiement = $('#formulairePaiement', zone);
     if (formulairePaiement) {
         brancherFormulaire(formulairePaiement, async (donnees) => {
-            const r = await api.post(`/commandes/${c.id}/paiements`, donnees);
+            try {
+                const r = await api.post(`/commandes/${c.id}/paiements`, donnees);
+                message(r.message);
+                naviguer(`/commandes/${c.id}`);
+            } catch (erreur) {
+                if (erreur?.statut === 503 && erreur.message.startsWith('Le paiement est enregistré,')) {
+                    message(erreur.message, 'warning');
+                    naviguer(`/commandes/${c.id}`);
+                    return;
+                }
+                throw erreur;
+            }
+        });
+    }
+
+    const formulaireRelance = $('#formulaireRelance', zone);
+    if (formulaireRelance) {
+        brancherFormulaire(formulaireRelance, async (donnees) => {
+            const r = await api.post(`/commandes/${c.id}/relance-fournisseur`, donnees);
             message(r.message);
             naviguer(`/commandes/${c.id}`);
         });

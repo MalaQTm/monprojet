@@ -27,6 +27,7 @@ class CommandeService
         private readonly StockService $stock,
         private readonly NotificationService $notifications,
         private readonly TransactionService $transaction,
+        private readonly CommandeEmailService $emails,
     ) {
     }
 
@@ -178,6 +179,7 @@ class CommandeService
             throw new OperationRefuseeException(sprintf('Le montant doit être compris entre 0,01 et %s DH (reste à payer).', number_format($reste, 2, ',', ' ')));
         }
 
+        $paiementComplet = abs($reste - $montant) < 0.01;
         $this->transaction->executer(function () use ($commande, $paiement, $facture, $montant, $reste): void {
             $paiement->setCommande($commande)->setFournisseur($commande->getFournisseur());
             $commande->getPaiements()->add($paiement);
@@ -192,6 +194,19 @@ class CommandeService
                 '/espace-fournisseur/paiements',
             );
         });
+
+        if ($paiementComplet) {
+            $this->emails->envoyerConfirmationPaiement($commande);
+        }
+    }
+
+    public function envoyerRelanceFournisseur(Commande $commande, Utilisateur $auteur, string $message): void
+    {
+        if (!$commande->isEnRetard()) {
+            throw new OperationRefuseeException('Un e-mail de suivi ne peut être envoyé que pour une commande en retard.');
+        }
+
+        $this->emails->envoyerRelanceFournisseur($commande, $auteur, $message);
     }
 
     /** @param string[] $statutsAutorises */

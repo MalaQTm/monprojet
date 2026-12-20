@@ -60,6 +60,18 @@ Réalisée par le **Groupe 5** (Ingénieur informatique et réseaux, 2026/2027) 
 > La base `technoplus` de l'ancienne version n'est pas modifiée : la nouvelle application utilise la base **`technoplus_stock`**.
 > L'ancien script `backend/technoplus.sql` correspond à l'ancien schéma et n'est plus utilisé.
 
+### Notifications par e-mail
+
+Les paiements complets envoient une confirmation au fournisseur (`fournisseurtechno@gmail.com`). Les commandes dont la date de livraison prévue est dépassée proposent au gestionnaire un formulaire de relance; le message est envoyé au fournisseur avec une copie à l'administrateur (`technoplusadmin@gmail.com`).
+
+Pour l'envoi réel, créez un mot de passe d'application Gmail pour `technoplusadmin@gmail.com` (la connexion Gmail doit avoir la validation en deux étapes), puis ajoutez ceci à `backend/.env.local` sans partager ni committer le secret :
+
+```dotenv
+MAILER_DSN="smtp://technoplusadmin%40gmail.com:MOT_DE_PASSE_APPLICATION@smtp.gmail.com:587?encryption=tls&auth_mode=login"
+```
+
+Remplacez `MOT_DE_PASSE_APPLICATION` par le mot de passe d'application; encodez en URL tout caractère spécial. Tant que `MAILER_DSN` garde la valeur `null://null`, l'application indique explicitement que l'e-mail n'a pas été envoyé.
+
 ### Comptes de démonstration
 
 | Rôle | E-mail | Mot de passe | Page de connexion |
@@ -94,7 +106,7 @@ Ces comptes sont destinés à la démonstration : changez les mots de passe (men
 | **Export Excel** (§5.1) | État du stock, historique des mouvements, entrées, sorties, alertes ; choix de la période ; fichier `.xlsx` mis en forme ; historique des exports. |
 | **Espace fournisseur** (§3) | Commandes reçues, confirmation, préparation, expédition avec date prévue, refus, factures, paiements, profil. |
 | **Commandes fournisseurs** | Création avec lignes dynamiques, suivi des étapes, réception (entrées de stock automatiques + facture TVA 20 %), paiements partiels ou complets. |
-| **Notifications** | Cloche dans la barre supérieure : alertes de stock, événements de commande, paiements. |
+| **Notifications** | Cloche dans la barre supérieure : alertes de stock, événements de commande et paiements; e-mail de confirmation après paiement complet et relance manuelle d'une livraison en retard. |
 
 ### Règles de gestion
 
