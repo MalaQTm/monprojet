@@ -1,0 +1,79 @@
+<header class="tp-topbar">
+    <button type="button" class="btn-icone d-lg-none" data-basculer-menu aria-label="Ouvrir le menu"><i class="bi bi-list fs-5"></i></button>
+
+    {% if is_granted('ROLE_GESTIONNAIRE') %}
+        <form action="{{ path('app_produit_index') }}" method="get" class="d-none d-md-block flex-grow-1" style="max-width:420px" role="search">
+            <div class="input-group">
+                <span class="input-group-text bg-white border-end-0" style="border-radius:10px 0 0 10px;border-color:#cbd5e1"><i class="bi bi-search text-secondary"></i></span>
+                <input type="search" name="q" class="form-control border-start-0 ps-0" placeholder="Rechercher un produit (nom, référence)…" aria-label="Rechercher un produit" value="{{ app.request.attributes.get('_route') == 'app_produit_index' ? app.request.query.get('q') }}">
+            </div>
+        </form>
+    {% endif %}
+
+    <div class="ms-auto d-flex align-items-center gap-2">
+        {% if is_granted('ROLE_GESTIONNAIRE') %}
+            <div class="dropdown d-none d-sm-block">
+                <button class="btn btn-primary btn-sm px-3 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" style="height:40px">
+                    <i class="bi bi-lightning-charge me-1"></i> Actions rapides
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow border-0" style="border-radius:12px">
+                    <li><a class="dropdown-item py-2" href="{{ path('app_mouvement_entree') }}"><i class="bi bi-box-arrow-in-down text-success me-2"></i>Nouvelle entrée</a></li>
+                    <li><a class="dropdown-item py-2" href="{{ path('app_mouvement_sortie') }}"><i class="bi bi-box-arrow-up text-primary me-2"></i>Nouvelle sortie</a></li>
+                    <li><a class="dropdown-item py-2" href="{{ path('app_produit_new') }}"><i class="bi bi-plus-square me-2"></i>Ajouter un produit</a></li>
+                    <li><a class="dropdown-item py-2" href="{{ path('app_commande_new') }}"><i class="bi bi-cart-plus me-2"></i>Passer une commande</a></li>
+                </ul>
+            </div>
+        {% endif %}
+
+        {% set non_lues = notifications_non_lues() %}
+        <div class="dropdown">
+            <button class="btn-icone" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notifications">
+                <i class="bi bi-bell"></i>
+                {% if non_lues > 0 %}<span class="tp-pastille">{{ non_lues > 99 ? '99+' : non_lues }}</span>{% endif %}
+            </button>
+            <div class="dropdown-menu dropdown-menu-end tp-notif-menu">
+                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
+                    <strong>Notifications</strong>
+                    {% if non_lues > 0 %}
+                        <form method="post" action="{{ path('app_notifications_tout_lire') }}" class="d-inline">
+                            <input type="hidden" name="_token" value="{{ csrf_token('notifications-tout-lire') }}">
+                            <button class="btn btn-link btn-sm p-0">Tout marquer comme lu</button>
+                        </form>
+                    {% endif %}
+                </div>
+                {% for n in notifications_recentes() %}
+                    <a href="{{ path('app_notification_ouvrir', {id: n.id}) }}" class="dropdown-item d-flex gap-2 {{ not n.lue ? 'non-lue' }}">
+                        <i class="bi {{ n.icone }} mt-1"></i>
+                        <div class="small">
+                            <div class="fw-semibold titre">{{ n.titre }}</div>
+                            <div class="text-secondary">{{ n.message|tronquer(90) }}</div>
+                            <div class="text-secondary opacity-75" style="font-size:.72rem">{{ n.dateCreation|date('d/m/Y H:i') }}</div>
+                        </div>
+                    </a>
+                {% else %}
+                    <div class="text-center text-secondary small py-4"><i class="bi bi-bell-slash d-block fs-4 mb-1"></i>Aucune notification</div>
+                {% endfor %}
+                <a href="{{ path('app_notifications') }}" class="d-block text-center small py-2 fw-semibold">Voir toutes les notifications</a>
+            </div>
+        </div>
+
+        <div class="dropdown">
+            <button class="btn d-flex align-items-center gap-2 border-0 p-1 pe-2" data-bs-toggle="dropdown" aria-expanded="false">
+                <span class="tp-avatar">{{ app.user.initiales }}</span>
+                <span class="text-start d-none d-md-block lh-sm">
+                    <span class="d-block fw-semibold small">{{ app.user.nom }}</span>
+                    <span class="d-block text-secondary" style="font-size:.72rem">{{ app.user.roleLibelle }}</span>
+                </span>
+                <i class="bi bi-chevron-down small text-secondary d-none d-md-inline"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0" style="border-radius:12px;min-width:220px">
+                <li class="px-3 py-2 small text-secondary">{{ app.user.email }}</li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item py-2" href="{{ path('app_profil') }}"><i class="bi bi-person-circle me-2"></i>Mon profil</a></li>
+                <li><a class="dropdown-item py-2" href="{{ path('app_notifications') }}"><i class="bi bi-bell me-2"></i>Notifications</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item py-2 text-danger" href="{{ path('app_deconnexion') }}"><i class="bi bi-box-arrow-right me-2"></i>Déconnexion</a></li>
+            </ul>
+        </div>
+    </div>
+</header>

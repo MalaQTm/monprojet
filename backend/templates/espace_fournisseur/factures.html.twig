@@ -1,0 +1,31 @@
+{% extends 'layout/app.html.twig' %}
+{% import '_partials/macros.html.twig' as m %}
+
+{% block title %}Factures{% endblock %}
+{% block sous_titre %}<p class="tp-sous-titre">Factures générées à la réception de vos livraisons (TVA 20 %). Reste à percevoir : <strong>{{ total_impaye|dh }}</strong></p>{% endblock %}
+
+{% block contenu %}
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>N° facture</th><th>Date</th><th>Commande</th><th class="text-end">Montant HT</th><th class="text-end">TVA</th><th class="text-end">Montant TTC</th><th class="text-end">Reste dû</th><th>Statut</th></tr></thead>
+                <tbody>
+                {% for f in factures %}
+                    <tr>
+                        <td class="fw-semibold">{{ f.numeroFacture }}</td>
+                        <td>{{ f.dateFacture|date('d/m/Y') }}</td>
+                        <td><a href="{{ path('app_espace_fournisseur_commande', {id: f.commande.id}) }}">{{ f.commande.reference }}</a></td>
+                        <td class="text-end text-nowrap">{{ f.montantHt|dh }}</td>
+                        <td class="text-end text-nowrap">{{ f.tva|dh }}</td>
+                        <td class="text-end text-nowrap fw-semibold">{{ f.montantTtc|dh }}</td>
+                        <td class="text-end text-nowrap {{ f.commande.resteAPayer > 0 ? 'text-danger fw-semibold' }}">{{ f.commande.resteAPayer|dh }}</td>
+                        <td><span class="badge badge-doux-{{ f.statutCouleur }}">{{ f.statutLibelle }}</span></td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="8">{{ m.vide('bi-receipt', 'Aucune facture pour le moment.') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

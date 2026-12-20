@@ -1,0 +1,32 @@
+{% extends 'layout/app.html.twig' %}
+{% import '_partials/macros.html.twig' as m %}
+
+{% block title %}Notifications{% endblock %}
+{% block actions %}
+    {% if notifications_non_lues() > 0 %}
+        {{ m.bouton_post(path('app_notifications_tout_lire'), 'notifications-tout-lire', 'Tout marquer comme lu', 'bi-check2-all', 'btn-light') }}
+    {% endif %}
+{% endblock %}
+
+{% block contenu %}
+    <div class="card">
+        <ul class="list-group list-group-flush">
+            {% for n in pagination.elements %}
+                <li class="list-group-item d-flex gap-3 py-3 {{ not n.lue ? 'bg-primary-subtle bg-opacity-25' }}">
+                    <i class="bi {{ n.icone }} fs-5 mt-1"></i>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between gap-2">
+                            <strong>{{ n.titre }}{% if not n.lue %} <span class="badge bg-primary ms-1">Nouveau</span>{% endif %}</strong>
+                            <span class="small text-secondary text-nowrap">{{ n.dateCreation|date('d/m/Y H:i') }}</span>
+                        </div>
+                        <div class="text-secondary">{{ n.message }}</div>
+                        {% if n.lien %}<a href="{{ path('app_notification_ouvrir', {id: n.id}) }}" class="small fw-semibold">Voir le détail <i class="bi bi-arrow-right"></i></a>{% endif %}
+                    </div>
+                </li>
+            {% else %}
+                <li class="list-group-item">{{ m.vide('bi-bell-slash', 'Vous n\'avez aucune notification.') }}</li>
+            {% endfor %}
+        </ul>
+        {% include '_partials/_pagination.html.twig' with {libelle: 'notifications'} %}
+    </div>
+{% endblock %}

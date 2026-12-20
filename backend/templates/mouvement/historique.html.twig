@@ -1,0 +1,72 @@
+{% extends 'layout/app.html.twig' %}
+{% import '_partials/macros.html.twig' as m %}
+
+{% block title %}Historique des mouvements{% endblock %}
+{% block fil_ariane %}<nav aria-label="Fil d'Ariane"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{{ path('app_tableau_de_bord') }}">Accueil</a></li><li class="breadcrumb-item active">Historique</li></ol></nav>{% endblock %}
+{% block sous_titre %}<p class="tp-sous-titre">Toutes les entrées et sorties validées, avec l'utilisateur responsable.</p>{% endblock %}
+{% block actions %}
+    <a href="{{ path('app_rapports') }}" class="btn btn-light"><i class="bi bi-file-earmark-excel text-success me-1"></i>Exporter en Excel</a>
+    <a href="{{ path('app_mouvement_entree') }}" class="btn btn-success"><i class="bi bi-box-arrow-in-down me-1"></i>Entrée</a>
+    <a href="{{ path('app_mouvement_sortie') }}" class="btn btn-primary"><i class="bi bi-box-arrow-up me-1"></i>Sortie</a>
+{% endblock %}
+
+{% block contenu %}
+    <form method="get" class="tp-filtres">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-6 col-xl-3">
+                <label class="form-label" for="produit">Produit</label>
+                <select id="produit" name="produit" class="form-select">
+                    <option value="">Tous les produits</option>
+                    {% for p in produits %}<option value="{{ p.id }}" {{ filtres.produit == p.id ? 'selected' }}>{{ p.reference }} — {{ p.nom|tronquer(40) }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6 col-xl-2">
+                <label class="form-label" for="type">Type</label>
+                <select id="type" name="type" class="form-select">
+                    <option value="">Entrées et sorties</option>
+                    <option value="entree" {{ filtres.type == 'entree' ? 'selected' }}>Entrées</option>
+                    <option value="sortie" {{ filtres.type == 'sortie' ? 'selected' }}>Sorties</option>
+                </select>
+            </div>
+            <div class="col-md-4 col-xl-2">
+                <label class="form-label" for="utilisateur">Utilisateur</label>
+                <select id="utilisateur" name="utilisateur" class="form-select">
+                    <option value="">Tous</option>
+                    {% for u in utilisateurs %}<option value="{{ u.id }}" {{ filtres.utilisateur == u.id ? 'selected' }}>{{ u.nom }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4 col-xl-2"><label class="form-label" for="debut">Du</label><input type="date" id="debut" name="debut" value="{{ filtres.debut }}" class="form-control"></div>
+            <div class="col-md-4 col-xl-2"><label class="form-label" for="fin">Au</label><input type="date" id="fin" name="fin" value="{{ filtres.fin }}" class="form-control"></div>
+            <div class="col-xl-1 d-flex gap-2">
+                <button class="btn btn-primary flex-grow-1" title="Filtrer"><i class="bi bi-funnel"></i></button>
+                <a href="{{ path('app_mouvement_index') }}" class="btn btn-light" title="Réinitialiser"><i class="bi bi-arrow-counterclockwise"></i></a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>N°</th><th>Date</th><th>Produit</th><th>Type</th><th class="text-end">Quantité</th><th class="text-end">Stock avant → après</th><th>Motif</th><th>Fournisseur</th><th>Utilisateur</th></tr></thead>
+                <tbody>
+                {% for mv in pagination.elements %}
+                    <tr>
+                        <td class="text-secondary small">#{{ mv.id }}</td>
+                        <td class="text-nowrap small">{{ mv.dateMouvement|date('d/m/Y H:i') }}</td>
+                        <td><a href="{{ path('app_produit_show', {id: mv.produit.id}) }}" class="fw-semibold text-body">{{ mv.produit.nom|tronquer(40) }}</a><div class="small"><span class="tp-ref">{{ mv.produit.reference }}</span></div></td>
+                        <td>{{ m.type_mouvement(mv) }}</td>
+                        <td class="text-end fw-bold {{ mv.entree ? 'text-success' : 'text-primary' }}">{{ mv.entree ? '+' : '−' }}{{ mv.quantite }}</td>
+                        <td class="text-end text-nowrap small">{{ mv.stockAvant }} → <strong>{{ mv.stockApres }}</strong></td>
+                        <td class="small">{{ mv.motif }}{% if mv.commentaire %}<i class="bi bi-chat-left-text text-secondary ms-1" title="{{ mv.commentaire }}" data-bs-toggle="tooltip"></i>{% endif %}</td>
+                        <td class="small">{{ mv.fournisseur ? mv.fournisseur.nomEntreprise : '—' }}</td>
+                        <td class="small text-nowrap"><span class="tp-avatar d-inline-grid me-1" style="width:26px;height:26px;font-size:.62rem">{{ mv.utilisateur.initiales }}</span>{{ mv.utilisateur.nom }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="9">{{ m.vide('bi-clock-history', 'Aucun mouvement ne correspond aux filtres.') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include '_partials/_pagination.html.twig' with {libelle: 'mouvements'} %}
+    </div>
+{% endblock %}

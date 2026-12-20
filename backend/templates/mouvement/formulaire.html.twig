@@ -1,0 +1,73 @@
+{% extends 'layout/app.html.twig' %}
+
+{% set entree = type == 'entree' %}
+{% block title %}{{ entree ? 'Entrée de stock' : 'Sortie de stock' }}{% endblock %}
+{% block fil_ariane %}<nav aria-label="Fil d'Ariane"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{{ path('app_tableau_de_bord') }}">Accueil</a></li><li class="breadcrumb-item"><a href="{{ path('app_mouvement_index') }}">Mouvements</a></li><li class="breadcrumb-item active">{{ entree ? 'Entrée' : 'Sortie' }}</li></ol></nav>{% endblock %}
+{% block sous_titre %}
+    <p class="tp-sous-titre">{{ entree ? 'Enregistrer une réception de marchandise : la quantité reçue est ajoutée au stock disponible.' : 'Enregistrer une vente ou une utilisation interne : la quantité est retirée du stock disponible.' }}</p>
+{% endblock %}
+{% block actions %}
+    <a href="{{ path(entree ? 'app_mouvement_sortie' : 'app_mouvement_entree') }}" class="btn btn-light"><i class="bi {{ entree ? 'bi-box-arrow-up' : 'bi-box-arrow-in-down' }} me-1"></i>{{ entree ? 'Passer à une sortie' : 'Passer à une entrée' }}</a>
+    <a href="{{ path('app_mouvement_index') }}" class="btn btn-light"><i class="bi bi-clock-history me-1"></i>Historique</a>
+{% endblock %}
+
+{% block contenu %}
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex align-items-center gap-2">
+                    <span class="tp-kpi-icone {{ entree ? 'bg-doux-success' : 'bg-doux-primary' }}" style="width:36px;height:36px;font-size:1rem;border-radius:10px"><i class="bi {{ entree ? 'bi-box-arrow-in-down' : 'bi-box-arrow-up' }}"></i></span>
+                    {{ entree ? 'Nouvelle entrée de stock' : 'Nouvelle sortie de stock' }}
+                </div>
+                <div class="card-body p-4">
+                    {{ form_start(form, {attr: {class: 'needs-validation', novalidate: 'novalidate', 'data-formulaire-mouvement': type}}) }}
+                        {{ form_errors(form) }}
+                        <div class="row g-3">
+                            <div class="col-12">{{ form_row(form.produit) }}</div>
+                            <div class="col-md-6">{{ form_row(form.quantite) }}</div>
+                            <div class="col-md-6">{{ form_row(form.date) }}</div>
+                            {% if entree %}<div class="col-md-6">{{ form_row(form.fournisseur) }}</div>{% endif %}
+                            <div class="col-md-6">{{ form_row(form.motif) }}</div>
+                            <div class="col-12">{{ form_row(form.commentaire) }}</div>
+                        </div>
+
+                        <div id="apercuStock" class="tp-apercu-stock mt-2 d-none" aria-live="polite">
+                            <div class="row text-center">
+                                <div class="col"><div class="small text-secondary">Stock actuel</div><div class="valeur" id="apercuAvant">0</div></div>
+                                <div class="col-auto d-flex align-items-center"><i class="bi bi-arrow-right fs-4 text-secondary"></i></div>
+                                <div class="col"><div class="small text-secondary">Stock après {{ entree ? 'l\'entrée' : 'la sortie' }}</div><div class="valeur" id="apercuApres">0</div></div>
+                                <div class="col"><div class="small text-secondary">Seuil d'alerte</div><div class="valeur text-secondary" id="apercuSeuil">0</div></div>
+                            </div>
+                            <div id="apercuMessage" class="small mt-2"></div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-4">
+                            <button class="btn {{ entree ? 'btn-success' : 'btn-primary' }}"><i class="bi bi-check-lg me-1"></i>Valider {{ entree ? 'l\'entrée' : 'la sortie' }}</button>
+                            <a href="{{ path('app_tableau_de_bord') }}" class="btn btn-light">Annuler</a>
+                        </div>
+                    {{ form_end(form) }}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-journal-check me-2 text-primary"></i>Règles appliquées</div>
+                <div class="card-body small">
+                    <ul class="list-unstyled mb-0 d-grid gap-2">
+                        <li><i class="bi bi-check2 text-success me-1"></i>La quantité doit être un <strong>entier strictement positif</strong> (RG12).</li>
+                        {% if entree %}
+                            <li><i class="bi bi-check2 text-success me-1"></i>Une entrée validée <strong>augmente</strong> le stock disponible (RG05).</li>
+                            <li class="text-secondary"><i class="bi bi-lightbulb me-1"></i>Exemple : stock 12 + 8 reçues = <strong>20</strong>.</li>
+                        {% else %}
+                            <li><i class="bi bi-check2 text-success me-1"></i>Une sortie validée <strong>diminue</strong> le stock (RG06).</li>
+                            <li><i class="bi bi-check2 text-success me-1"></i>La sortie ne peut <strong>pas dépasser le stock disponible</strong> ; le stock ne devient jamais négatif (RG07, RG08).</li>
+                            <li class="text-secondary"><i class="bi bi-lightbulb me-1"></i>Exemple : stock 20 − 3 = <strong>17</strong> ; une demande de 25 est refusée.</li>
+                        {% endif %}
+                        <li><i class="bi bi-check2 text-success me-1"></i>Le mouvement est historisé avec la date et votre nom (RG10, RG11).</li>
+                        <li><i class="bi bi-check2 text-success me-1"></i>Opération exécutée dans une <strong>transaction</strong> MySQL (COMMIT / ROLLBACK).</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

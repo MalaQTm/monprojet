@@ -1,0 +1,38 @@
+{% extends 'layout/app.html.twig' %}
+{% import '_partials/macros.html.twig' as m %}
+
+{% block title %}Mes commandes{% endblock %}
+{% block sous_titre %}<p class="tp-sous-titre">Commandes adressées par TechnoPlus à votre entreprise.</p>{% endblock %}
+
+{% block contenu %}
+    <ul class="nav tp-onglets-statut gap-1 mb-3 flex-wrap">
+        <li class="nav-item"><a class="nav-link {{ not filtres.statut ? 'active' }}" href="{{ path('app_espace_fournisseur_commandes') }}">Toutes</a></li>
+        {% for code, libelle in constant('App\\Entity\\Commande::STATUTS') %}
+            <li class="nav-item"><a class="nav-link {{ filtres.statut == code ? 'active' }}" href="{{ path('app_espace_fournisseur_commandes', {statut: code}) }}">{{ libelle }} <span class="badge rounded-pill {{ filtres.statut == code ? 'bg-white text-primary' : 'bg-secondary-subtle text-secondary' }}">{{ compteurs[code] }}</span></a></li>
+        {% endfor %}
+    </ul>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Référence</th><th>Date</th><th class="text-end">Articles</th><th class="text-end">Montant HT</th><th>Livraison prévue</th><th>Statut</th><th class="text-end"></th></tr></thead>
+                <tbody>
+                {% for c in pagination.elements %}
+                    <tr data-href="{{ path('app_espace_fournisseur_commande', {id: c.id}) }}" style="cursor:pointer">
+                        <td class="fw-semibold">{{ c.reference }}</td>
+                        <td>{{ c.dateCommande|date('d/m/Y') }}</td>
+                        <td class="text-end">{{ c.nombreArticles }}</td>
+                        <td class="text-end">{{ c.montantTotal|dh }}</td>
+                        <td>{{ c.livraison and c.livraison.datePrevue ? c.livraison.datePrevue|date('d/m/Y') : '—' }}</td>
+                        <td>{{ m.statut_commande(c) }}</td>
+                        <td class="text-end"><a href="{{ path('app_espace_fournisseur_commande', {id: c.id}) }}" class="btn btn-sm btn-light">Ouvrir</a></td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="7">{{ m.vide('bi-inbox', 'Aucune commande.') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include '_partials/_pagination.html.twig' with {libelle: 'commandes'} %}
+    </div>
+{% endblock %}

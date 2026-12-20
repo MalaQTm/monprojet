@@ -1,0 +1,25 @@
+{# Lignes et totaux d'une commande — paramètre : commande #}
+<div class="card mb-3">
+    <div class="card-header"><i class="bi bi-list-ul me-2 text-primary"></i>Produits commandés</div>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Référence</th><th>Produit</th><th class="text-end">Quantité</th><th class="text-end">Prix unitaire HT</th><th class="text-end">Sous-total HT</th></tr></thead>
+            <tbody>
+            {% for l in commande.lignes %}
+                <tr>
+                    <td><span class="tp-ref">{{ l.produit.reference }}</span></td>
+                    <td>{{ l.produit.nom }}</td>
+                    <td class="text-end">{{ l.quantite }}</td>
+                    <td class="text-end text-nowrap">{{ l.prixUnitaire|dh }}</td>
+                    <td class="text-end text-nowrap fw-semibold">{{ l.sousTotal|dh }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr><td colspan="4" class="text-end text-secondary border-0">Total HT</td><td class="text-end fw-bold border-0 text-nowrap">{{ commande.montantTotal|dh }}</td></tr>
+                <tr><td colspan="4" class="text-end text-secondary border-0">TVA 20 %</td><td class="text-end border-0 text-nowrap">{{ (commande.montantTotal * 0.2)|dh }}</td></tr>
+                <tr><td colspan="4" class="text-end fw-semibold">Total TTC</td><td class="text-end fw-bold fs-6 text-primary text-nowrap">{{ (commande.montantTotal * 1.2)|dh }}</td></tr>
+            </tfoot>
+        </table>
+    </div>
+</div>

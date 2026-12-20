@@ -1,0 +1,66 @@
+{# Badge d'état du stock d'un produit (RG09) #}
+{% macro etat_stock(produit) %}
+    {% if not produit.actif %}
+        <span class="badge badge-doux-secondary"><i class="bi bi-slash-circle me-1"></i>Désactivé</span>
+    {% elseif produit.enRupture %}
+        <span class="badge badge-doux-danger"><i class="bi bi-x-circle me-1"></i>Rupture</span>
+    {% elseif produit.enAlerte %}
+        <span class="badge badge-doux-warning"><i class="bi bi-exclamation-triangle me-1"></i>Stock faible</span>
+    {% else %}
+        <span class="badge badge-doux-success"><i class="bi bi-check-circle me-1"></i>En stock</span>
+    {% endif %}
+{% endmacro %}
+
+{# Jauge visuelle quantité / seuil #}
+{% macro jauge(produit) %}
+    {% set reference = max(produit.seuilAlerte * 3, 1) %}
+    {% set pourcentage = min(100, (produit.quantite / reference * 100)|round) %}
+    {% set couleur = produit.enRupture ? '#dc2626' : (produit.enAlerte ? '#d97706' : '#16a34a') %}
+    <div class="tp-jauge" title="{{ produit.quantite }} en stock / seuil {{ produit.seuilAlerte }}"><span style="width:{{ max(pourcentage, produit.quantite > 0 ? 4 : 0) }}%;background:{{ couleur }}"></span></div>
+{% endmacro %}
+
+{% macro type_mouvement(mouvement) %}
+    {% if mouvement.entree %}
+        <span class="badge badge-doux-success"><i class="bi bi-arrow-down-left me-1"></i>Entrée</span>
+    {% else %}
+        <span class="badge badge-doux-primary"><i class="bi bi-arrow-up-right me-1"></i>Sortie</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro statut_commande(commande) %}
+    <span class="badge badge-doux-{{ commande.statutCouleur == 'warning' ? 'warning' : (commande.statutCouleur == 'danger' ? 'danger' : (commande.statutCouleur == 'success' ? 'success' : (commande.statutCouleur == 'info' ? 'info' : (commande.statutCouleur == 'primary' ? 'primary' : 'secondary')))) }}">{{ commande.statutLibelle }}</span>
+{% endmacro %}
+
+{% macro actif(actif, oui = 'Actif', non = 'Inactif') %}
+    {% if actif %}
+        <span class="badge badge-doux-success"><i class="bi bi-circle-fill me-1" style="font-size:.45rem;vertical-align:middle"></i>{{ oui }}</span>
+    {% else %}
+        <span class="badge badge-doux-secondary"><i class="bi bi-circle-fill me-1" style="font-size:.45rem;vertical-align:middle"></i>{{ non }}</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro vide(icone, message, lien = null, libelle_lien = null) %}
+    <div class="tp-vide">
+        <i class="bi {{ icone }}"></i>
+        <p class="mb-2">{{ message }}</p>
+        {% if lien %}<a href="{{ lien }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>{{ libelle_lien }}</a>{% endif %}
+    </div>
+{% endmacro %}
+
+{# Lien de tri pour les en-têtes de colonnes #}
+{% macro tri(libelle, colonne, filtres) %}
+    {% set actif = filtres.tri == colonne %}
+    {% set ordre = actif and filtres.ordre == 'ASC' ? 'DESC' : 'ASC' %}
+    <a href="{{ path(app.request.attributes.get('_route'), app.request.query.all|merge({tri: colonne, ordre: ordre, page: 1})) }}">
+        {{ libelle }}
+        {% if actif %}<i class="bi bi-caret-{{ filtres.ordre == 'ASC' ? 'up' : 'down' }}-fill"></i>{% else %}<i class="bi bi-arrow-down-up opacity-25"></i>{% endif %}
+    </a>
+{% endmacro %}
+
+{# Bouton d'action POST protégé par CSRF avec confirmation #}
+{% macro bouton_post(url, jeton, libelle, icone, classe, confirmation = null, titre = null, bouton = null, classe_bouton = 'btn-danger', motif = false) %}
+    <form method="post" action="{{ url }}" class="d-inline"{% if confirmation %} data-confirm="{{ confirmation }}" data-confirm-titre="{{ titre ?? 'Confirmation' }}" data-confirm-bouton="{{ bouton ?? libelle }}" data-confirm-classe="{{ classe_bouton }}"{% if motif %} data-confirm-motif{% endif %}{% endif %}>
+        <input type="hidden" name="_token" value="{{ csrf_token(jeton) }}">
+        <button type="submit" class="btn {{ classe }}">{% if icone %}<i class="bi {{ icone }}{{ libelle ? ' me-1' }}"></i>{% endif %}{{ libelle }}</button>
+    </form>
+{% endmacro %}

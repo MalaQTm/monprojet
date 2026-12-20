@@ -1,0 +1,39 @@
+{% extends 'layout/app.html.twig' %}
+
+{% block title %}Mon profil{% endblock %}
+{% block sous_titre %}<p class="tp-sous-titre">Coordonnées de votre entreprise visibles par TechnoPlus.</p>{% endblock %}
+
+{% block contenu %}
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-building me-2 text-primary"></i>Coordonnées de l'entreprise</div>
+                <div class="card-body p-4">
+                    {{ form_start(form_profil, {attr: {class: 'needs-validation', novalidate: 'novalidate'}}) }}
+                        {{ form_row(form_profil.nomEntreprise, {help: 'Pour modifier la raison sociale, contactez TechnoPlus.'}) }}
+                        <div class="row g-3">
+                            <div class="col-md-6">{{ form_row(form_profil.nomContact) }}</div>
+                            <div class="col-md-6">{{ form_row(form_profil.telephone) }}</div>
+                        </div>
+                        {{ form_row(form_profil.email) }}
+                        {{ form_row(form_profil.adresse) }}
+                        <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Enregistrer</button>
+                    {{ form_end(form_profil) }}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-key me-2 text-primary"></i>Mot de passe de {{ app.user.nom }}</div>
+                <div class="card-body p-4">
+                    {{ form_start(form_mot_de_passe, {attr: {class: 'needs-validation', novalidate: 'novalidate'}}) }}
+                        {{ form_row(form_mot_de_passe.motDePasseActuel) }}
+                        {{ form_row(form_mot_de_passe.nouveauMotDePasse.first) }}
+                        {{ form_row(form_mot_de_passe.nouveauMotDePasse.second) }}
+                        <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Changer le mot de passe</button>
+                    {{ form_end(form_mot_de_passe) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

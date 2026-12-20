@@ -1,0 +1,47 @@
+{% extends 'layout/app.html.twig' %}
+{% import '_partials/macros.html.twig' as m %}
+
+{% block title %}Alertes de stock faible{% endblock %}
+{% block fil_ariane %}<nav aria-label="Fil d'Ariane"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{{ path('app_tableau_de_bord') }}">Accueil</a></li><li class="breadcrumb-item active">Alertes</li></ol></nav>{% endblock %}
+{% block sous_titre %}<p class="tp-sous-titre">Produits dont la quantité disponible est inférieure ou égale au seuil d'alerte (RG09).</p>{% endblock %}
+{% block actions %}<a href="{{ path('app_commande_new') }}" class="btn btn-primary"><i class="bi bi-cart-plus me-1"></i>Commander auprès d'un fournisseur</a>{% endblock %}
+
+{% block contenu %}
+    <div class="row g-3 mb-3">
+        <div class="col-sm-6 col-xl-4"><div class="card tp-kpi"><div class="card-body">
+            <div class="tp-kpi-icone bg-doux-warning"><i class="bi bi-exclamation-triangle"></i></div>
+            <div><div class="tp-kpi-valeur">{{ alertes|length }}</div><div class="tp-kpi-libelle">Produits sous le seuil</div></div>
+        </div></div></div>
+        <div class="col-sm-6 col-xl-4"><div class="card tp-kpi"><div class="card-body">
+            <div class="tp-kpi-icone bg-doux-danger"><i class="bi bi-x-octagon"></i></div>
+            <div><div class="tp-kpi-valeur text-danger">{{ nb_ruptures }}</div><div class="tp-kpi-libelle">Produits en rupture totale</div></div>
+        </div></div></div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Produit</th><th>Catégorie</th><th>Fournisseur</th><th class="text-end">Quantité actuelle</th><th class="text-end">Seuil minimum</th><th class="text-end">Manque</th><th>Niveau</th><th class="text-end">Action</th></tr></thead>
+                <tbody>
+                {% for p in alertes %}
+                    <tr>
+                        <td><a href="{{ path('app_produit_show', {id: p.id}) }}" class="fw-semibold text-body">{{ p.nom }}</a><div class="small"><span class="tp-ref">{{ p.reference }}</span></div></td>
+                        <td>{{ p.categorie.nom }}</td>
+                        <td class="small">{{ p.fournisseur ? p.fournisseur.nomEntreprise : '—' }}</td>
+                        <td class="text-end fw-bold fs-6 {{ p.enRupture ? 'text-danger' : 'text-warning' }}">{{ p.quantite }}</td>
+                        <td class="text-end">{{ p.seuilAlerte }}</td>
+                        <td class="text-end text-secondary">{{ max(p.seuilAlerte - p.quantite + 1, 1) }}</td>
+                        <td>{{ m.etat_stock(p) }}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ path('app_mouvement_entree', {produit: p.id}) }}" class="btn btn-sm btn-success"><i class="bi bi-box-arrow-in-down me-1"></i>Entrée</a>
+                            {% if p.fournisseur and p.fournisseur.actif %}<a href="{{ path('app_commande_new', {fournisseur: p.fournisseur.id}) }}" class="btn btn-sm btn-light" title="Commander" data-bs-toggle="tooltip"><i class="bi bi-cart-plus"></i></a>{% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="8">{{ m.vide('bi-emoji-smile', 'Aucun produit en stock faible : tous les niveaux sont au-dessus des seuils.') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

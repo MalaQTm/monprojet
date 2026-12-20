@@ -1,0 +1,50 @@
+{% extends 'layout/app.html.twig' %}
+
+{% block title %}{{ creation ? 'Nouvel utilisateur' : 'Modifier ' ~ utilisateur.nom }}{% endblock %}
+{% block fil_ariane %}<nav aria-label="Fil d'Ariane"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{{ path('app_tableau_de_bord') }}">Accueil</a></li><li class="breadcrumb-item"><a href="{{ path('app_utilisateur_index') }}">Utilisateurs</a></li><li class="breadcrumb-item active">{{ creation ? 'Nouveau' : 'Modifier' }}</li></ol></nav>{% endblock %}
+{% block titre_page %}{{ creation ? 'Créer un compte utilisateur' : 'Modifier le compte' }}{% endblock %}
+
+{% block contenu %}
+    {{ form_start(form, {attr: {class: 'needs-validation', novalidate: 'novalidate'}}) }}
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card mb-3">
+                <div class="card-header"><i class="bi bi-person me-2 text-primary"></i>Identité et rôle</div>
+                <div class="card-body">
+                    {{ form_row(form.nom) }}
+                    {{ form_row(form.email) }}
+                    <div class="row g-3">
+                        <div class="col-md-6">{{ form_row(form.role) }}</div>
+                        <div class="col-md-6">{{ form_row(form.fournisseur) }}</div>
+                    </div>
+                    {{ form_row(form.actif) }}
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header"><i class="bi bi-key me-2 text-primary"></i>Mot de passe</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">{{ form_row(form.motDePasseClair.first) }}</div>
+                        <div class="col-md-6">{{ form_row(form.motDePasseClair.second) }}</div>
+                    </div>
+                    <p class="small text-secondary mb-0"><i class="bi bi-shield-lock me-1"></i>Le mot de passe est haché (bcrypt) avant d'être enregistré : il n'est jamais stocké en clair.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card mb-3">
+                <div class="card-header">Droits par rôle</div>
+                <div class="card-body small">
+                    <p class="mb-2"><span class="badge badge-doux-danger">Administrateur</span> Accès à tous les modules, gestion des comptes utilisateurs.</p>
+                    <p class="mb-2"><span class="badge badge-doux-primary">Gestionnaire de stock</span> Produits, catégories, fournisseurs, entrées/sorties, alertes, historique, commandes, exports.</p>
+                    <p class="mb-0"><span class="badge badge-doux-info">Fournisseur</span> Espace fournisseur uniquement : ses commandes, livraisons, factures, paiements et profil.</p>
+                </div>
+            </div>
+            <div class="card"><div class="card-body d-grid gap-2">
+                <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>{{ creation ? 'Créer le compte' : 'Enregistrer les modifications' }}</button>
+                <a href="{{ path('app_utilisateur_index') }}" class="btn btn-light">Annuler</a>
+            </div></div>
+        </div>
+    </div>
+    {{ form_end(form) }}
+{% endblock %}

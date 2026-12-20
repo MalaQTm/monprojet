@@ -1,0 +1,35 @@
+{% extends 'layout/app.html.twig' %}
+
+{% block title %}Mon profil{% endblock %}
+
+{% block contenu %}
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-body text-center p-4">
+                    <div class="tp-avatar mx-auto mb-3" style="width:76px;height:76px;font-size:1.5rem">{{ utilisateur.initiales }}</div>
+                    <h2 class="h5 fw-bold mb-0">{{ utilisateur.nom }}</h2>
+                    <div class="text-secondary mb-3">{{ utilisateur.email }}</div>
+                    <span class="badge badge-doux-primary">{{ utilisateur.roleLibelle }}</span>
+                </div>
+                <ul class="list-group list-group-flush small">
+                    <li class="list-group-item d-flex justify-content-between"><span class="text-secondary">Compte créé le</span><span>{{ utilisateur.dateCreation|date('d/m/Y') }}</span></li>
+                    <li class="list-group-item d-flex justify-content-between"><span class="text-secondary">Dernière connexion</span><span>{{ utilisateur.derniereConnexion ? utilisateur.derniereConnexion|date('d/m/Y H:i') : '—' }}</span></li>
+                </ul>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-key me-2 text-primary"></i>Changer mon mot de passe</div>
+                <div class="card-body p-4">
+                    {{ form_start(form, {attr: {class: 'needs-validation', novalidate: 'novalidate'}}) }}
+                        {{ form_row(form.motDePasseActuel) }}
+                        {{ form_row(form.nouveauMotDePasse.first) }}
+                        {{ form_row(form.nouveauMotDePasse.second) }}
+                        <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Mettre à jour le mot de passe</button>
+                    {{ form_end(form) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

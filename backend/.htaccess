@@ -1,0 +1,2 @@
+# Interdit l'accès direct au code source : seul le dossier public/ doit être exposé.
+Require all denied

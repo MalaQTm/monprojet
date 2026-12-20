@@ -1,0 +1,93 @@
+{% extends 'layout/app.html.twig' %}
+{% import '_partials/macros.html.twig' as m %}
+
+{% block title %}{{ fournisseur.nomEntreprise }}{% endblock %}
+{% block fil_ariane %}<nav aria-label="Fil d'Ariane"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{{ path('app_tableau_de_bord') }}">Accueil</a></li><li class="breadcrumb-item"><a href="{{ path('app_fournisseur_index') }}">Fournisseurs</a></li><li class="breadcrumb-item active">{{ fournisseur.nomEntreprise }}</li></ol></nav>{% endblock %}
+{% block sous_titre %}<p class="tp-sous-titre">{{ m.actif(fournisseur.actif) }} · Fournisseur depuis le {{ fournisseur.dateCreation|date('d/m/Y') }}</p>{% endblock %}
+
+{% block actions %}
+    {% if fournisseur.actif %}<a href="{{ path('app_commande_new', {fournisseur: fournisseur.id}) }}" class="btn btn-primary"><i class="bi bi-cart-plus me-1"></i>Passer une commande</a>{% endif %}
+    <a href="{{ path('app_fournisseur_edit', {id: fournisseur.id}) }}" class="btn btn-light"><i class="bi bi-pencil me-1"></i>Modifier</a>
+    {{ m.bouton_post(path('app_fournisseur_toggle', {id: fournisseur.id}), 'statut-fournisseur-' ~ fournisseur.id,
+        fournisseur.actif ? 'Désactiver' : 'Réactiver', fournisseur.actif ? 'bi-slash-circle' : 'bi-check-circle', 'btn-light',
+        fournisseur.actif ? 'Désactiver ce fournisseur ? Ses comptes ne pourront plus se connecter et il ne sera plus proposé dans les formulaires.' : null, 'Désactiver le fournisseur', 'Désactiver', 'btn-warning') }}
+{% endblock %}
+
+{% block contenu %}
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <div class="card mb-3">
+                <div class="card-header">Coordonnées</div>
+                <div class="card-body">
+                    <dl class="tp-dl mb-0">
+                        <dt>Contact</dt><dd>{{ fournisseur.nomContact }}</dd>
+                        <dt>Téléphone</dt><dd><a href="tel:{{ fournisseur.telephone|replace({' ': ''}) }}">{{ fournisseur.telephone }}</a></dd>
+                        <dt>E-mail</dt><dd><a href="mailto:{{ fournisseur.email }}">{{ fournisseur.email }}</a></dd>
+                        <dt>Adresse</dt><dd class="fw-normal">{{ fournisseur.adresse ?: '—' }}</dd>
+                    </dl>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">Comptes de l'espace fournisseur</div>
+                <ul class="list-group list-group-flush">
+                    {% for compte in fournisseur.comptes %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div><div class="fw-semibold small">{{ compte.nom }}</div><div class="small text-secondary">{{ compte.email }}</div></div>
+                            {{ m.actif(compte.actif) }}
+                        </li>
+                    {% else %}
+                        <li class="list-group-item small text-secondary">Aucun compte. {% if is_granted('ROLE_ADMIN') %}<a href="{{ path('app_utilisateur_new') }}">Créer un compte fournisseur</a>{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="row g-3 mb-3">
+                <div class="col-sm-4"><div class="card"><div class="card-body py-3"><div class="tp-kpi-libelle">Produits fournis</div><div class="fs-4 fw-bold">{{ fournisseur.produits|length }}</div></div></div></div>
+                <div class="col-sm-4"><div class="card"><div class="card-body py-3"><div class="tp-kpi-libelle">Commandes</div><div class="fs-4 fw-bold">{{ fournisseur.commandes|length }}</div></div></div></div>
+                <div class="col-sm-4"><div class="card"><div class="card-body py-3"><div class="tp-kpi-libelle">Total payé</div><div class="fs-5 fw-bold">{{ total_paye|dh }}</div></div></div></div>
+            </div>
+            <div class="card mb-3">
+                <div class="card-header">Dernières commandes</div>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead><tr><th>Référence</th><th>Date</th><th class="text-end">Montant HT</th><th>Statut</th></tr></thead>
+                        <tbody>
+                        {% for c in fournisseur.commandes|slice(0, 6) %}
+                            <tr data-href="{{ path('app_commande_show', {id: c.id}) }}" style="cursor:pointer">
+                                <td><a href="{{ path('app_commande_show', {id: c.id}) }}" class="fw-semibold">{{ c.reference }}</a></td>
+                                <td>{{ c.dateCommande|date('d/m/Y') }}</td>
+                                <td class="text-end">{{ c.montantTotal|dh }}</td>
+                                <td>{{ m.statut_commande(c) }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4">{{ m.vide('bi-cart', 'Aucune commande pour ce fournisseur.') }}</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">Produits fournis</div>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead><tr><th>Référence</th><th>Produit</th><th class="text-end">Prix d'achat</th><th class="text-end">Stock</th><th>État</th></tr></thead>
+                        <tbody>
+                        {% for p in fournisseur.produits %}
+                            <tr data-href="{{ path('app_produit_show', {id: p.id}) }}" style="cursor:pointer">
+                                <td><span class="tp-ref">{{ p.reference }}</span></td>
+                                <td>{{ p.nom|tronquer(45) }}</td>
+                                <td class="text-end">{{ p.prixAchat|dh }}</td>
+                                <td class="text-end fw-semibold">{{ p.quantite }}</td>
+                                <td>{{ m.etat_stock(p) }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="5">{{ m.vide('bi-box', 'Aucun produit associé.') }}</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

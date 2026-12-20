@@ -1,0 +1,50 @@
+{% extends 'layout/app.html.twig' %}
+{% import '_partials/macros.html.twig' as m %}
+
+{% block title %}Catégories{% endblock %}
+{% block fil_ariane %}<nav aria-label="Fil d'Ariane"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{{ path('app_tableau_de_bord') }}">Accueil</a></li><li class="breadcrumb-item active">Catégories</li></ol></nav>{% endblock %}
+{% block sous_titre %}<p class="tp-sous-titre">Classification des produits. Une catégorie contenant des produits ne peut pas être supprimée.</p>{% endblock %}
+{% block actions %}<a href="{{ path('app_categorie_new') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Nouvelle catégorie</a>{% endblock %}
+
+{% block contenu %}
+    <form method="get" class="tp-filtres" role="search">
+        <div class="row g-2">
+            <div class="col-md-8 col-lg-6">
+                <input type="search" name="q" value="{{ recherche }}" class="form-control" placeholder="Rechercher une catégorie…" aria-label="Rechercher une catégorie">
+            </div>
+            <div class="col-auto"><button class="btn btn-primary"><i class="bi bi-search me-1"></i>Rechercher</button></div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Catégorie</th><th>Description</th><th class="text-end">Produits</th><th class="text-end">Unités en stock</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                {% for ligne in lignes %}
+                    {% set c = ligne.categorie %}
+                    <tr>
+                        <td><div class="d-flex align-items-center gap-2"><span class="tp-kpi-icone bg-doux-violet" style="width:36px;height:36px;font-size:1rem;border-radius:10px"><i class="bi bi-tag"></i></span><span class="fw-semibold">{{ c.nom }}</span></div></td>
+                        <td class="text-secondary small">{{ c.description|tronquer(90) ?: '—' }}</td>
+                        <td class="text-end"><a href="{{ path('app_produit_index', {categorie: c.id, etat: 'tous'}) }}" class="badge badge-doux-primary">{{ ligne.nbProduits }}</a></td>
+                        <td class="text-end fw-semibold">{{ ligne.quantiteTotale|entier }}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ path('app_categorie_edit', {id: c.id}) }}" class="btn btn-sm btn-light" title="Modifier" data-bs-toggle="tooltip"><i class="bi bi-pencil"></i></a>
+                            {% if ligne.nbProduits > 0 %}
+                                <span class="d-inline-block" tabindex="0" title="Impossible : {{ ligne.nbProduits }} produit(s) associé(s)" data-bs-toggle="tooltip">
+                                    <button class="btn btn-sm btn-light" disabled><i class="bi bi-trash"></i></button>
+                                </span>
+                            {% else %}
+                                {{ m.bouton_post(path('app_categorie_delete', {id: c.id}), 'supprimer-categorie-' ~ c.id, '', 'bi-trash text-danger', 'btn-sm btn-light',
+                                    'Supprimer définitivement la catégorie « ' ~ c.nom ~ ' » ?', 'Supprimer la catégorie', 'Supprimer') }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5">{{ m.vide('bi-tags', 'Aucune catégorie.', path('app_categorie_new'), 'Créer une catégorie') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

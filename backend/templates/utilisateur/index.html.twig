@@ -1,0 +1,63 @@
+{% extends 'layout/app.html.twig' %}
+{% import '_partials/macros.html.twig' as m %}
+
+{% block title %}Utilisateurs{% endblock %}
+{% block fil_ariane %}<nav aria-label="Fil d'Ariane"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{{ path('app_tableau_de_bord') }}">Accueil</a></li><li class="breadcrumb-item active">Utilisateurs</li></ol></nav>{% endblock %}
+{% block sous_titre %}<p class="tp-sous-titre">Gestion des comptes et des rôles — réservée à l'administrateur.</p>{% endblock %}
+{% block actions %}<a href="{{ path('app_utilisateur_new') }}" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i> Nouvel utilisateur</a>{% endblock %}
+
+{% set couleurs_roles = {administrateur: 'danger', gestionnaire: 'primary', fournisseur: 'info'} %}
+
+{% block contenu %}
+    <form method="get" class="tp-filtres">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5"><label class="form-label" for="q">Recherche</label><input type="search" id="q" name="q" value="{{ filtres.q }}" class="form-control" placeholder="Nom ou e-mail…"></div>
+            <div class="col-md-3">
+                <label class="form-label" for="role">Rôle</label>
+                <select id="role" name="role" class="form-select"><option value="">Tous les rôles</option>{% for v, l in roles %}<option value="{{ v }}" {{ filtres.role == v ? 'selected' }}>{{ l }}</option>{% endfor %}</select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="statut">Statut</label>
+                <select id="statut" name="statut" class="form-select"><option value="">Tous</option><option value="actif" {{ filtres.statut == 'actif' ? 'selected' }}>Actifs</option><option value="inactif" {{ filtres.statut == 'inactif' ? 'selected' }}>Désactivés</option></select>
+            </div>
+            <div class="col-md-2 d-flex gap-2"><button class="btn btn-primary flex-grow-1"><i class="bi bi-funnel"></i></button><a href="{{ path('app_utilisateur_index') }}" class="btn btn-light"><i class="bi bi-arrow-counterclockwise"></i></a></div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Utilisateur</th><th>Rôle</th><th>Fournisseur</th><th>Statut</th><th>Dernière connexion</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                {% for u in pagination.elements %}
+                    {% set moi = u.id == app.user.id %}
+                    <tr class="{{ not u.actif ? 'tp-ligne-inactive' }}">
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="tp-avatar">{{ u.initiales }}</span>
+                                <div><div class="fw-semibold">{{ u.nom }}{% if moi %} <span class="badge badge-doux-secondary">Vous</span>{% endif %}</div><div class="small text-secondary">{{ u.email }}</div></div>
+                            </div>
+                        </td>
+                        <td><span class="badge badge-doux-{{ couleurs_roles[u.role] }}">{{ u.roleLibelle }}</span></td>
+                        <td class="small">{{ u.fournisseur ? u.fournisseur.nomEntreprise : '—' }}</td>
+                        <td>{{ m.actif(u.actif) }}</td>
+                        <td class="small text-secondary">{{ u.derniereConnexion ? u.derniereConnexion|date('d/m/Y H:i') : 'Jamais' }}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ path('app_utilisateur_edit', {id: u.id}) }}" class="btn btn-sm btn-light" title="Modifier" data-bs-toggle="tooltip"><i class="bi bi-pencil"></i></a>
+                            {% if not moi %}
+                                {{ m.bouton_post(path('app_utilisateur_toggle', {id: u.id}), 'statut-utilisateur-' ~ u.id, '', u.actif ? 'bi-person-slash text-warning' : 'bi-person-check text-success', 'btn-sm btn-light',
+                                    u.actif ? 'Désactiver le compte de ' ~ u.nom ~ ' ? Il ne pourra plus se connecter.' : null, 'Désactiver le compte', 'Désactiver', 'btn-warning') }}
+                                {{ m.bouton_post(path('app_utilisateur_delete', {id: u.id}), 'supprimer-utilisateur-' ~ u.id, '', 'bi-trash text-danger', 'btn-sm btn-light',
+                                    'Supprimer définitivement le compte de ' ~ u.nom ~ ' ? Un compte ayant enregistré des mouvements ne peut être que désactivé.', 'Supprimer le compte', 'Supprimer') }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="6">{{ m.vide('bi-people', 'Aucun utilisateur trouvé.') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include '_partials/_pagination.html.twig' with {libelle: 'utilisateurs'} %}
+    </div>
+{% endblock %}

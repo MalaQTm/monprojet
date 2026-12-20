@@ -1,0 +1,55 @@
+{% extends 'layout/app.html.twig' %}
+{% import '_partials/macros.html.twig' as m %}
+
+{% block title %}Fournisseurs{% endblock %}
+{% block fil_ariane %}<nav aria-label="Fil d'Ariane"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{{ path('app_tableau_de_bord') }}">Accueil</a></li><li class="breadcrumb-item active">Fournisseurs</li></ol></nav>{% endblock %}
+{% block sous_titre %}<p class="tp-sous-titre">Coordonnées des fournisseurs de matériel informatique.</p>{% endblock %}
+{% block actions %}<a href="{{ path('app_fournisseur_new') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Nouveau fournisseur</a>{% endblock %}
+
+{% block contenu %}
+    <form method="get" class="tp-filtres" role="search">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label" for="q">Recherche</label>
+                <input type="search" id="q" name="q" value="{{ filtres.q }}" class="form-control" placeholder="Entreprise, contact, e-mail, téléphone…">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="statut">Statut</label>
+                <select id="statut" name="statut" class="form-select">
+                    {% for v, l in {actif: 'Actifs', inactif: 'Désactivés', tous: 'Tous'} %}<option value="{{ v }}" {{ filtres.statut == v ? 'selected' }}>{{ l }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2"><button class="btn btn-primary flex-grow-1"><i class="bi bi-funnel me-1"></i>Filtrer</button><a href="{{ path('app_fournisseur_index') }}" class="btn btn-light"><i class="bi bi-arrow-counterclockwise"></i></a></div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Entreprise</th><th>Contact</th><th>Téléphone</th><th>E-mail</th><th>Statut</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                {% for f in pagination.elements %}
+                    <tr class="{{ not f.actif ? 'tp-ligne-inactive' }}" data-href="{{ path('app_fournisseur_show', {id: f.id}) }}" style="cursor:pointer">
+                        <td>
+                            <div class="fw-semibold">{{ f.nomEntreprise }}</div>
+                            <div class="small text-secondary">{{ f.adresse|tronquer(45) ?: '—' }}</div>
+                        </td>
+                        <td>{{ f.nomContact }}</td>
+                        <td class="text-nowrap"><a href="tel:{{ f.telephone|replace({' ': ''}) }}" class="text-body">{{ f.telephone }}</a></td>
+                        <td><a href="mailto:{{ f.email }}">{{ f.email }}</a></td>
+                        <td>{{ m.actif(f.actif) }}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ path('app_fournisseur_edit', {id: f.id}) }}" class="btn btn-sm btn-light" title="Modifier" data-bs-toggle="tooltip"><i class="bi bi-pencil"></i></a>
+                            {{ m.bouton_post(path('app_fournisseur_delete', {id: f.id}), 'supprimer-fournisseur-' ~ f.id, '', 'bi-trash text-danger', 'btn-sm btn-light',
+                                'Supprimer « ' ~ f.nomEntreprise ~ ' » ? S\'il est utilisé (produits, mouvements, commandes), il sera désactivé pour préserver l\'historique.', 'Supprimer le fournisseur', 'Supprimer') }}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="6">{{ m.vide('bi-truck', 'Aucun fournisseur trouvé.', path('app_fournisseur_new'), 'Ajouter un fournisseur') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include '_partials/_pagination.html.twig' with {libelle: 'fournisseurs'} %}
+    </div>
+{% endblock %}

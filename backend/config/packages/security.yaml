@@ -1,38 +1,58 @@
 security:
+    # Hachage des mots de passe : algorithme "auto" (bcrypt / argon2id),
+    # identique à password_hash() / password_verify() de PHP.
     password_hashers:
-        App\Security\AuthenticatedUser: auto
+        App\Entity\Utilisateur: 'auto'
 
     providers:
-        database_users:
-            id: App\Security\DatabaseUserProvider
+        utilisateurs:
+            entity:
+                class: App\Entity\Utilisateur
+                property: email
+
+    # L'administrateur hérite de tous les droits du gestionnaire de stock (RG15).
+    role_hierarchy:
+        ROLE_ADMIN: [ROLE_GESTIONNAIRE]
 
     firewalls:
         dev:
-            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/|css/|js/|images/)
+            pattern: ^/(_profiler|_wdt|assets|build|css|images|js)/
             security: false
         main:
             lazy: true
-            provider: database_users
-            user_checker: App\Security\AccountStatusChecker
-            custom_authenticators:
-                - App\Security\LoginAuthenticator
-            entry_point: App\Security\LoginAuthenticator
+            provider: utilisateurs
+            user_checker: App\Security\StatutUtilisateurChecker
+            form_login:
+                login_path: app_connexion
+                check_path: app_connexion
+                username_parameter: email
+                password_parameter: mot_de_passe
+                enable_csrf: true
+                default_target_path: app_accueil
+                always_use_default_target_path: false
             login_throttling:
                 max_attempts: 5
                 interval: '15 minutes'
-            remember_me:
-                secret: '%kernel.secret%'
-                lifetime: 604800
-                path: /
-                always_remember_me: false
             logout:
-                path: app_logout
-                target: app_home
+                path: app_deconnexion
+                target: app_connexion
+                invalidate_session: true
+            access_denied_handler: App\Security\AccesRefuseHandler
 
+    # Contrôle d'accès par rôle (vérifié aussi dans chaque contrôleur).
     access_control:
-        - { path: ^/login$, roles: PUBLIC_ACCESS }
-        - { path: ^/api/chat$, roles: PUBLIC_ACCESS }
-        - { path: ^/change-password$, roles: ROLE_USER }
-        - { path: ^/admin, roles: ROLE_ADMIN }
-        - { path: ^/gestionnaire, roles: ROLE_GESTIONNAIRE }
-        - { path: ^/fournisseur, roles: ROLE_FOURNISSEUR }
+        - { path: ^/connexion$, roles: PUBLIC_ACCESS }
+        - { path: ^/utilisateurs, roles: ROLE_ADMIN }
+        - { path: ^/espace-fournisseur, roles: ROLE_FOURNISSEUR }
+        - { path: ^/(tableau-de-bord|produits|categories|fournisseurs|mouvements|alertes|commandes|rapports), roles: ROLE_GESTIONNAIRE }
+        - { path: ^/, roles: ROLE_USER }
+
+when@test:
+    security:
+        password_hashers:
+            # Hachage rapide uniquement pour les tests automatisés.
+            App\Entity\Utilisateur:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10

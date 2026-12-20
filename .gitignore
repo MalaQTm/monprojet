@@ -11,3 +11,6 @@ backend/vendor/
 .idea/
 *.log
 Thumbs.db
+
+# Sauvegardes locales de la base (database/sauvegarder.bat)
+backend/database/sauvegardes/

@@ -1,6 +1,17 @@
 twig:
     file_name_pattern: '*.twig'
     default_path: '%kernel.project_dir%/templates'
+    form_themes: ['bootstrap_5_layout.html.twig']
+    date:
+        format: 'd/m/Y H:i'
+        timezone: 'Africa/Casablanca'
+    number_format:
+        decimals: 2
+        decimal_point: ','
+        thousands_separator: ' '
+    globals:
+        app_nom: 'TechnoPlus'
+        app_slogan: 'Gestion de stock'
 
 when@test:
     twig:

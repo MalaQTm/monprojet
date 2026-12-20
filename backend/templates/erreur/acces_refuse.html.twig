@@ -1,0 +1,19 @@
+{% extends app.user ? 'layout/app.html.twig' : 'base.html.twig' %}
+
+{% block title %}Accès refusé{% endblock %}
+{% block titre_page %}Accès refusé{% endblock %}
+
+{% block contenu %}
+    <div class="card"><div class="card-body text-center py-5">
+        <div class="tp-kpi-icone bg-doux-danger mx-auto mb-3" style="width:72px;height:72px;font-size:2rem"><i class="bi bi-shield-lock"></i></div>
+        <h2 class="h4 fw-bold">Vous n'avez pas les droits nécessaires</h2>
+        <p class="text-secondary mx-auto" style="max-width:480px">Cette page ou cette action est réservée à un autre rôle. Si vous pensez qu'il s'agit d'une erreur, contactez l'administrateur de l'application.</p>
+        <a href="{{ path('app_accueil') }}" class="btn btn-primary"><i class="bi bi-house me-1"></i> Retour à l'accueil</a>
+    </div></div>
+{% endblock %}
+
+{% block body %}
+    {% if app.user %}{{ parent() }}{% else %}
+        <div class="container py-5">{{ block('contenu') }}</div>
+    {% endif %}
+{% endblock %}
