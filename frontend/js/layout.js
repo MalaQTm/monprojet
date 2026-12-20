@@ -235,7 +235,7 @@ function brancherStructure(app) {
             }
             session.vider();
             message('Vous êtes déconnecté.', 'info');
-            naviguer('/connexion');
+            naviguer('/accueil');
         }
     });
 

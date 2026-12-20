@@ -10,7 +10,7 @@ let destinationApresConnexion = null;
 
 /** Mémorise la page demandée avant la connexion pour y revenir ensuite. */
 export function memoriserDestination(chemin, query) {
-    if (chemin && chemin !== '/' && chemin !== '/connexion') {
+    if (chemin && !['/', '/connexion', '/accueil'].includes(chemin)) {
         destinationApresConnexion = { chemin, query };
     }
 }
@@ -19,13 +19,13 @@ export function pageConnexion() {
     document.title = `Connexion · ${NOM_APPLICATION}`;
     $('#app').innerHTML = String(html`<div class="tp-connexion">
         <section class="tp-connexion-visuel">
-            <div class="d-flex align-items-center gap-3">
+            <a href="#/accueil" class="d-flex align-items-center gap-3 text-white" title="Retour à l'accueil">
                 <div class="tp-marque-logo"><i class="bi bi-box-seam"></i></div>
                 <div>
                     <div class="fw-bold fs-5">${NOM_APPLICATION}</div>
                     <div class="small opacity-75">Matériel informatique · Casablanca</div>
                 </div>
-            </div>
+            </a>
             <div style="max-width:470px">
                 <h2 class="mb-3">Pilotez votre stock en temps réel.</h2>
                 <p class="opacity-75 mb-4">Produits, fournisseurs, entrées et sorties, alertes de stock faible et rapports Excel : toute la gestion de stock de TechnoPlus réunie dans une seule application.</p>
@@ -37,6 +37,7 @@ export function pageConnexion() {
         </section>
         <section class="tp-connexion-formulaire">
             <div class="tp-connexion-boite">
+                <a href="#/accueil" class="tp-retour-accueil"><i class="bi bi-arrow-left"></i> Retour à l'accueil</a>
                 <div class="d-lg-none text-center mb-4">
                     <div class="tp-marque-logo mx-auto mb-2 text-white"><i class="bi bi-box-seam"></i></div>
                     <div class="fw-bold fs-4">${NOM_APPLICATION}</div>

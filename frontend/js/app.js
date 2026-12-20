@@ -10,6 +10,7 @@ import { chargement, message, messageErreur } from './ui.js';
 import { $ } from './outils.js';
 
 import { memoriserDestination, pageConnexion } from './pages/connexion.js';
+import { pageAccueil, quitterAccueil } from './pages/accueil.js';
 import { pageAlertes, pageTableauDeBord } from './pages/tableau-de-bord.js';
 import { pageFormulaireProduit, pageProduit, pageProduits } from './pages/produits.js';
 import { pageCategories, pageFormulaireCategorie } from './pages/categories.js';
@@ -73,6 +74,21 @@ let premierAffichage = true;
 async function afficher() {
     const numero = ++numeroAffichage;
     const { chemin, query } = adresseCourante();
+
+    // Page d'accueil publique : toujours sur #/accueil, et sur la racine pour un visiteur.
+    if (chemin === '/accueil' || (chemin === '/' && !session.estConnecte())) {
+        if (premierAffichage) {
+            premierAffichage = false;
+            await session.charger().catch(() => false);
+        }
+        if (chemin === '/' && session.estConnecte()) {
+            naviguer(session.accueil);
+            return;
+        }
+        pageAccueil();
+        return;
+    }
+    quitterAccueil();
 
     if (chemin === '/connexion') {
         // Déjà connecté (cookie de session valide) : directement vers l'accueil du rôle.
