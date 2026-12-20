@@ -1,7 +1,12 @@
-# Protection CSRF basée sur la session (jetons stockés côté serveur).
+# L'API est protégée contre les requêtes intersites par :
+#  - le cookie de session SameSite=Lax et HttpOnly ;
+#  - l'en-tête obligatoire X-Requested-With sur toute requête qui modifie des données
+#    (impossible à envoyer depuis un autre site sans autorisation CORS) ;
+#  - la vérification de l'origine (App\EventSubscriber\ApiSubscriber).
+# Les formulaires Symfony servent uniquement à valider le JSON reçu : pas de jeton CSRF de formulaire.
 framework:
     form:
         csrf_protection:
-            enabled: true
+            enabled: false
     csrf_protection:
         enabled: true

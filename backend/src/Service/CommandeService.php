@@ -12,7 +12,6 @@ use App\Exception\OperationRefuseeException;
 use App\Repository\CommandeRepository;
 use App\Repository\FactureRepository;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * Cycle de vie des commandes fournisseurs :
@@ -28,7 +27,6 @@ class CommandeService
         private readonly StockService $stock,
         private readonly NotificationService $notifications,
         private readonly TransactionService $transaction,
-        private readonly UrlGeneratorInterface $urlGenerator,
     ) {
     }
 
@@ -60,7 +58,7 @@ class CommandeService
                 'Nouvelle commande '.$commande->getReference(),
                 sprintf('TechnoPlus vous a adressé une commande de %d article(s) pour un montant de %s DH HT.', $commande->getNombreArticles(), number_format((float) $commande->getMontantTotal(), 2, ',', ' ')),
                 Notification::TYPE_COMMANDE,
-                $this->urlGenerator->generate('app_espace_fournisseur_commande', ['id' => $commande->getId()]),
+                '/espace-fournisseur/commandes/'.$commande->getId(),
             );
         });
     }
@@ -77,7 +75,7 @@ class CommandeService
             'Commande '.$commande->getReference().' annulée',
             'TechnoPlus a annulé cette commande.'.($motif ? ' Motif : '.$motif : ''),
             Notification::TYPE_COMMANDE,
-            $this->urlGenerator->generate('app_espace_fournisseur_commande', ['id' => $commande->getId()]),
+            '/espace-fournisseur/commandes/'.$commande->getId(),
         );
         $this->em->flush();
     }
@@ -161,7 +159,7 @@ class CommandeService
                 'Commande '.$commande->getReference().' réceptionnée',
                 sprintf('La livraison a été réceptionnée. Facture %s générée : %s DH TTC.', $facture->getNumeroFacture(), number_format((float) $facture->getMontantTtc(), 2, ',', ' ')),
                 Notification::TYPE_COMMANDE,
-                $this->urlGenerator->generate('app_espace_fournisseur_factures'),
+                '/espace-fournisseur/factures',
             );
 
             return $facture;
@@ -191,7 +189,7 @@ class CommandeService
                 'Paiement reçu',
                 sprintf('Paiement de %s DH enregistré (%s) pour la facture %s.', number_format($montant, 2, ',', ' '), $paiement->getModeLibelle(), $facture->getNumeroFacture()),
                 Notification::TYPE_PAIEMENT,
-                $this->urlGenerator->generate('app_espace_fournisseur_paiements'),
+                '/espace-fournisseur/paiements',
             );
         });
     }
@@ -207,7 +205,7 @@ class CommandeService
             'Commande '.$commande->getReference(),
             sprintf('%s %s.', $commande->getFournisseur()->getNomEntreprise(), $action),
             Notification::TYPE_COMMANDE,
-            $this->urlGenerator->generate('app_commande_show', ['id' => $commande->getId()]),
+            '/commandes/'.$commande->getId(),
         );
         $this->em->flush();
     }

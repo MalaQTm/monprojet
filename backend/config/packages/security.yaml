@@ -16,36 +16,37 @@ security:
 
     firewalls:
         dev:
-            pattern: ^/(_profiler|_wdt|assets|build|css|images|js)/
+            pattern: ^/(_profiler|_wdt)/
             security: false
         main:
             lazy: true
             provider: utilisateurs
             user_checker: App\Security\StatutUtilisateurChecker
-            form_login:
-                login_path: app_connexion
-                check_path: app_connexion
-                username_parameter: email
-                password_parameter: mot_de_passe
-                enable_csrf: true
-                default_target_path: app_accueil
-                always_use_default_target_path: false
+            # Connexion par l'API : POST /api/connexion {"email": "...", "mot_de_passe": "..."}
+            # La session est conservée dans un cookie HttpOnly (illisible par le JavaScript).
+            json_login:
+                check_path: api_connexion
+                username_path: email
+                password_path: mot_de_passe
+                success_handler: App\Security\ConnexionJsonHandler
+                failure_handler: App\Security\ConnexionJsonHandler
             login_throttling:
                 max_attempts: 5
                 interval: '15 minutes'
             logout:
-                path: app_deconnexion
-                target: app_connexion
+                path: api_deconnexion
                 invalidate_session: true
+            entry_point: App\Security\ApiEntryPoint
             access_denied_handler: App\Security\AccesRefuseHandler
 
     # Contrôle d'accès par rôle (vérifié aussi dans chaque contrôleur).
     access_control:
-        - { path: ^/connexion$, roles: PUBLIC_ACCESS }
-        - { path: ^/utilisateurs, roles: ROLE_ADMIN }
-        - { path: ^/espace-fournisseur, roles: ROLE_FOURNISSEUR }
-        - { path: ^/(tableau-de-bord|produits|categories|fournisseurs|mouvements|alertes|commandes|rapports), roles: ROLE_GESTIONNAIRE }
-        - { path: ^/, roles: ROLE_USER }
+        - { path: ^/api/connexion$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/?$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/utilisateurs, roles: ROLE_ADMIN }
+        - { path: ^/api/espace-fournisseur, roles: ROLE_FOURNISSEUR }
+        - { path: ^/api/(tableau-de-bord|referentiels|produits|categories|fournisseurs|mouvements|alertes|commandes|rapports), roles: ROLE_GESTIONNAIRE }
+        - { path: ^/api, roles: ROLE_USER }
 
 when@test:
     security:

@@ -2,23 +2,22 @@
 
 namespace App\Security;
 
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Authorization\AccessDeniedHandlerInterface;
-use Twig\Environment;
 
 /**
- * Affiche une page « Accès refusé » claire (code HTTP 403) lorsqu'un rôle n'a pas les droits (RG15).
+ * Rôle insuffisant (RG15) : réponse 403 en JSON.
  */
 class AccesRefuseHandler implements AccessDeniedHandlerInterface
 {
-    public function __construct(private readonly Environment $twig)
-    {
-    }
-
     public function handle(Request $request, AccessDeniedException $accessDeniedException): ?Response
     {
-        return new Response($this->twig->render('erreur/acces_refuse.html.twig'), Response::HTTP_FORBIDDEN);
+        return new JsonResponse(
+            ['message' => 'Accès refusé : votre rôle ne permet pas d\'effectuer cette opération.', 'code' => 'acces_refuse'],
+            Response::HTTP_FORBIDDEN,
+        );
     }
 }

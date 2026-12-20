@@ -2,10 +2,17 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "technoplus",
+      "name": "technoplus-api",
       "runtimeExecutable": "C:/xampp/php/php.exe",
       "runtimeArgs": ["-S", "127.0.0.1:8000", "-t", "backend/public", "backend/router.php"],
       "port": 8000
+    },
+    {
+      "name": "technoplus-frontend",
+      "runtimeExecutable": "C:/xampp/php/php.exe",
+      "runtimeArgs": ["-S", "127.0.0.1:8080", "-t", "frontend"],
+      "port": 8080,
+      "autoPort": false
     }
   ]
 }

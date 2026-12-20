@@ -8,7 +8,6 @@ use App\Entity\Produit;
 use App\Entity\Utilisateur;
 use App\Repository\UtilisateurRepository;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * Création des notifications internes (le flush est laissé à l'appelant).
@@ -18,7 +17,6 @@ class NotificationService
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly UtilisateurRepository $utilisateurs,
-        private readonly UrlGeneratorInterface $urlGenerator,
     ) {
     }
 
@@ -63,6 +61,6 @@ class NotificationService
             $produit->getQuantite(),
             $produit->getSeuilAlerte(),
         );
-        $this->notifierEquipeStock($titre, $message, Notification::TYPE_ALERTE, $this->urlGenerator->generate('app_alertes'));
+        $this->notifierEquipeStock($titre, $message, Notification::TYPE_ALERTE, '/alertes');
     }
 }

@@ -10,11 +10,13 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * Tests et critères de validation — section 12 du cahier des charges,
- * et tests de sécurité prévus — section 10.1.4.
+ * Tests de l'API JSON — critères de validation de la section 12 du cahier des charges
+ * et tests de sécurité prévus à la section 10.1.4.
  */
 class CahierDesChargesTest extends WebTestCase
 {
+    private const ORIGINE_FRONTEND = 'http://127.0.0.1:8080';
+
     private KernelBrowser $client;
     private EntityManagerInterface $em;
 
@@ -26,37 +28,39 @@ class CahierDesChargesTest extends WebTestCase
 
     // ---------------------------------------------------------------- Authentification
 
-    public function testAccesPageProtegeeSansConnexionRedirigeVersConnexion(): void
+    public function testAccesSansConnexionRenvoie401(): void
     {
-        $this->client->request('GET', '/produits');
-        self::assertResponseRedirects('/connexion');
+        $this->get('/api/produits');
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame('non_connecte', $this->json()['code']);
     }
 
     public function testConnexionAvecCompteValide(): void
     {
-        $this->seConnecterParFormulaire('gestionnaire@technoplus.ma', 'Gestion@2026');
-        self::assertResponseRedirects();
-        $this->client->followRedirect();
-        $this->client->followRedirect();
-        self::assertRouteSame('app_tableau_de_bord');
-        self::assertSelectorTextContains('h1', 'Tableau de bord');
+        $this->seConnecter('gestionnaire@technoplus.ma', 'Gestion@2026');
+        self::assertResponseIsSuccessful();
+        self::assertSame('/tableau-de-bord', $this->json()['accueil']);
+        self::assertSame('gestionnaire@technoplus.ma', $this->json()['utilisateur']['email']);
+
+        $this->get('/api/moi');
+        self::assertResponseIsSuccessful();
+        self::assertSame('Salma Bennani', $this->json()['utilisateur']['nom']);
     }
 
     public function testConnexionAvecMotDePasseIncorrectEstRefusee(): void
     {
-        $this->seConnecterParFormulaire('gestionnaire@technoplus.ma', 'mauvais-mot-de-passe');
-        self::assertResponseRedirects('/connexion');
-        $this->client->followRedirect();
-        self::assertSelectorExists('.alert-danger');
-        self::assertNull(static::getContainer()->get('security.token_storage')->getToken()?->getUser());
+        $this->seConnecter('gestionnaire@technoplus.ma', 'mauvais-mot-de-passe');
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame('Identifiants invalides.', $this->json()['message']);
+
+        $this->get('/api/moi');
+        self::assertResponseStatusCodeSame(401);
     }
 
-    public function testInjectionSqlDansLeFormulaireDeConnexionEstSansEffet(): void
+    public function testInjectionSqlDansLaConnexionEstSansEffet(): void
     {
-        $this->seConnecterParFormulaire("' OR '1'='1", "' OR '1'='1");
-        self::assertResponseRedirects('/connexion');
-        $this->client->followRedirect();
-        self::assertSelectorExists('.alert-danger');
+        $this->seConnecter("' OR '1'='1", "' OR '1'='1");
+        self::assertResponseStatusCodeSame(401);
     }
 
     public function testCompteDesactiveNePeutPasSeConnecter(): void
@@ -65,12 +69,21 @@ class CahierDesChargesTest extends WebTestCase
         $u->setActif(false);
         $this->em->flush();
 
-        $this->seConnecterParFormulaire('stock@technoplus.ma', 'Gestion@2026');
-        $this->client->followRedirect();
-        self::assertSelectorTextContains('.alert-danger', 'désactivé');
+        $this->seConnecter('stock@technoplus.ma', 'Gestion@2026');
+        self::assertResponseStatusCodeSame(401);
+        self::assertStringContainsString('désactivé', $this->json()['message']);
 
         $u->setActif(true);
         $this->em->flush();
+    }
+
+    public function testDeconnexion(): void
+    {
+        $this->seConnecter('gestionnaire@technoplus.ma', 'Gestion@2026');
+        $this->post('/api/deconnexion');
+        self::assertResponseIsSuccessful();
+        $this->get('/api/moi');
+        self::assertResponseStatusCodeSame(401);
     }
 
     public function testMotDePasseJamaisStockeEnClair(): void
@@ -83,28 +96,61 @@ class CahierDesChargesTest extends WebTestCase
         }
     }
 
+    // ---------------------------------------------------------------- Protection des requêtes (CSRF, CORS)
+
+    public function testRequeteSansEnTeteDeSecuriteEstRefusee(): void
+    {
+        $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
+        $this->client->request('POST', '/api/categories', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['nom' => 'Pirate']));
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(0, $this->em->getRepository(Categorie::class)->count(['nom' => 'Pirate']));
+    }
+
+    public function testOrigineNonAutoriseeEstRefusee(): void
+    {
+        $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
+        $this->post('/api/categories', ['nom' => 'Pirate'], ['HTTP_ORIGIN' => 'http://site-malveillant.test']);
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(0, $this->em->getRepository(Categorie::class)->count(['nom' => 'Pirate']));
+    }
+
+    public function testPreVerificationCorsDuFrontend(): void
+    {
+        $this->client->request('OPTIONS', '/api/produits', server: [
+            'HTTP_ORIGIN' => self::ORIGINE_FRONTEND,
+            'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
+            'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'content-type, x-requested-with',
+        ]);
+        self::assertResponseStatusCodeSame(204);
+        self::assertResponseHeaderSame('Access-Control-Allow-Origin', self::ORIGINE_FRONTEND);
+        self::assertResponseHeaderSame('Access-Control-Allow-Credentials', 'true');
+    }
+
     // ---------------------------------------------------------------- Contrôle d'accès (RG15)
 
     public function testGestionnaireNePeutPasAccederALaGestionDesUtilisateurs(): void
     {
         $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
-        $this->client->request('GET', '/utilisateurs');
+        $this->get('/api/utilisateurs');
         self::assertResponseStatusCodeSame(403);
+        self::assertSame('acces_refuse', $this->json()['code']);
     }
 
     public function testFournisseurNePeutPasAccederAuStock(): void
     {
         $this->client->loginUser($this->utilisateur('fournisseur@marocinfo.ma'));
-        foreach (['/produits', '/mouvements/sortie', '/tableau-de-bord', '/utilisateurs'] as $url) {
-            $this->client->request('GET', $url);
+        foreach (['/api/produits', '/api/mouvements', '/api/tableau-de-bord', '/api/utilisateurs', '/api/referentiels'] as $url) {
+            $this->get($url);
             self::assertResponseStatusCodeSame(403, $url);
         }
+        $this->post('/api/mouvements/sortie', ['produit' => 1, 'quantite' => 1, 'motif' => 'Vente']);
+        self::assertResponseStatusCodeSame(403);
     }
 
     public function testGestionnaireNePeutPasAccederALEspaceFournisseur(): void
     {
         $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
-        $this->client->request('GET', '/espace-fournisseur');
+        $this->get('/api/espace-fournisseur');
         self::assertResponseStatusCodeSame(403);
     }
 
@@ -114,7 +160,9 @@ class CahierDesChargesTest extends WebTestCase
             "SELECT c.id_commande FROM commande c JOIN fournisseur f ON f.id_fournisseur = c.id_fournisseur WHERE f.nom_entreprise <> 'Maroc Informatique SARL' LIMIT 1"
         );
         $this->client->loginUser($this->utilisateur('fournisseur@marocinfo.ma'));
-        $this->client->request('GET', '/espace-fournisseur/commandes/'.$autre);
+        $this->get('/api/espace-fournisseur/commandes/'.$autre);
+        self::assertResponseStatusCodeSame(404);
+        $this->post('/api/espace-fournisseur/commandes/'.$autre.'/confirmer');
         self::assertResponseStatusCodeSame(404);
     }
 
@@ -123,54 +171,55 @@ class CahierDesChargesTest extends WebTestCase
     public function testAjouterUnProduitAvecUneReferenceDejaUtiliseeEstRefuse(): void
     {
         $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
-        $crawler = $this->client->request('GET', '/produits/nouveau');
-        $form = $crawler->selectButton('Enregistrer le produit')->form([
-            'produit[reference]' => 'PC-HP-450G9',
-            'produit[nom]' => 'Doublon de test',
-            'produit[categorie]' => (string) $this->categorie()->getId(),
-            'produit[prixAchat]' => '100',
-            'produit[prixVente]' => '150',
-            'produit[quantite]' => '5',
-            'produit[seuilAlerte]' => '2',
+        $this->post('/api/produits', [
+            'reference' => 'PC-HP-450G9',
+            'nom' => 'Doublon de test',
+            'categorie' => $this->categorie()->getId(),
+            'prixAchat' => '100',
+            'prixVente' => '150',
+            'quantite' => 5,
+            'seuilAlerte' => 2,
         ]);
-        $this->client->submit($form);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.invalid-feedback', 'déjà utilisée');
+        self::assertStringContainsString('déjà utilisée', $this->json()['erreurs']['reference']);
         self::assertSame(1, $this->em->getRepository(Produit::class)->count(['reference' => 'PC-HP-450G9']));
     }
 
-    public function testModifierUnProduit(): void
+    public function testAjouterPuisModifierUnProduit(): void
     {
-        $produit = $this->creerProduit('TEST-MODIF', 10, 2);
         $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
-        $crawler = $this->client->request('GET', '/produits/'.$produit->getId().'/modifier');
-        $this->client->submit($crawler->selectButton('Enregistrer les modifications')->form([
-            'produit[nom]' => 'Nom modifié par le test',
-            'produit[prixVente]' => '199.90',
-        ]));
+        $donnees = [
+            'reference' => 'TEST-API-'.strtoupper(substr(uniqid(), -5)),
+            'nom' => 'Produit créé par le test',
+            'categorie' => $this->categorie()->getId(),
+            'prixAchat' => '100',
+            'prixVente' => '150',
+            'quantite' => 10,
+            'seuilAlerte' => 2,
+        ];
+        $this->post('/api/produits', $donnees);
+        self::assertResponseStatusCodeSame(201);
+        $id = $this->json()['produit']['id'];
 
-        self::assertResponseRedirects('/produits/'.$produit->getId());
+        $this->put('/api/produits/'.$id, ['nom' => 'Nom modifié par le test', 'prixVente' => '199.90', 'quantite' => 999] + $donnees);
+        self::assertResponseIsSuccessful();
+
         $this->em->clear();
-        $produit = $this->em->getRepository(Produit::class)->find($produit->getId());
+        $produit = $this->em->getRepository(Produit::class)->find($id);
         self::assertSame('Nom modifié par le test', $produit->getNom());
         self::assertSame('199.90', $produit->getPrixVente());
-        self::assertSame(10, $produit->getQuantite(), 'La quantité ne se modifie pas par le formulaire produit.');
+        self::assertSame(10, $produit->getQuantite(), 'La quantité ne se modifie que par un mouvement de stock.');
     }
 
     public function testSupprimerUneCategorieLieeAUnProduitEstRefuse(): void
     {
         $categorie = $this->categorie();
         $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
-        $crawler = $this->client->request('GET', '/categories');
-        $jeton = $crawler->filter(sprintf('form[action="/categories/%d/supprimer"] input[name=_token]', $categorie->getId()));
-        // Le bouton est désactivé dans l'interface : on force la requête pour vérifier le contrôle côté serveur.
-        $this->client->request('POST', '/categories/'.$categorie->getId().'/supprimer', [
-            '_token' => $jeton->count() ? $jeton->attr('value') : $this->jetonCsrf('supprimer-categorie-'.$categorie->getId()),
-        ]);
-        $this->client->followRedirect();
+        $this->supprimer('/api/categories/'.$categorie->getId());
 
-        self::assertSelectorTextContains('.alert-danger', 'Suppression refusée');
+        self::assertResponseStatusCodeSame(409);
+        self::assertStringContainsString('Suppression refusée', $this->json()['message']);
         self::assertNotNull($this->em->getRepository(Categorie::class)->find($categorie->getId()));
     }
 
@@ -178,14 +227,25 @@ class CahierDesChargesTest extends WebTestCase
     {
         $produit = $this->creerProduit('TEST-RG13', 5, 1);
         $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
-        $this->enregistrerMouvement('entree', $produit, 1);
-        $crawler = $this->client->request('GET', '/produits/'.$produit->getId());
-        $this->client->submit($crawler->filter(sprintf('form[action="/produits/%d/supprimer"]', $produit->getId()))->form());
+        $this->mouvement('entree', $produit, 1);
+        self::assertResponseStatusCodeSame(201);
+
+        $this->supprimer('/api/produits/'.$produit->getId());
+        self::assertResponseIsSuccessful();
+        self::assertSame('desactive', $this->json()['resultat']);
 
         $this->em->clear();
         $produit = $this->em->getRepository(Produit::class)->find($produit->getId());
         self::assertNotNull($produit, 'RG13 : le produit ne doit pas être supprimé physiquement.');
         self::assertFalse($produit->isActif());
+    }
+
+    public function testElementInexistantRenvoie404(): void
+    {
+        $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
+        $this->get('/api/produits/999999');
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame('Élément introuvable.', $this->json()['message']);
     }
 
     // ---------------------------------------------------------------- Mouvements de stock
@@ -196,32 +256,39 @@ class CahierDesChargesTest extends WebTestCase
         $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
 
         // Entrée de 8 unités sur un stock de 12 → 20
-        $this->enregistrerMouvement('entree', $produit, 8);
+        $this->mouvement('entree', $produit, 8);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame(20, $this->json()['produit']['quantite']);
         self::assertSame(20, $this->stockDe($produit));
 
         // Sortie de 3 unités sur un stock de 20 → 17
-        $this->enregistrerMouvement('sortie', $produit, 3);
+        $this->mouvement('sortie', $produit, 3);
+        self::assertResponseStatusCodeSame(201);
         self::assertSame(17, $this->stockDe($produit));
 
         // Sortie supérieure au stock (25) → refusée, stock inchangé
-        $this->enregistrerMouvement('sortie', $produit, 25);
+        $this->mouvement('sortie', $produit, 25);
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.alert-danger', 'dépasse le stock disponible');
+        self::assertStringContainsString('dépasse le stock disponible', $this->json()['message']);
         self::assertSame(17, $this->stockDe($produit));
 
         // Quantité nulle ou négative → refusée (RG12)
-        $this->enregistrerMouvement('sortie', $produit, -2);
-        self::assertResponseStatusCodeSame(422);
+        foreach ([0, -2] as $quantite) {
+            $this->mouvement('sortie', $produit, $quantite);
+            self::assertResponseStatusCodeSame(422);
+            self::assertArrayHasKey('quantite', $this->json()['erreurs']);
+        }
         self::assertSame(17, $this->stockDe($produit));
 
         // Seuil atteint (17 ≤ 17) → le produit apparaît dans les alertes
-        $this->client->request('GET', '/alertes');
-        self::assertSelectorTextContains('table', 'TEST-SCENARIO');
+        $this->get('/api/alertes');
+        self::assertContains($produit->getId(), array_column($this->json()['elements'], 'id'));
 
-        // L'historique affiche les mouvements validés avec l'utilisateur
-        $this->client->request('GET', '/mouvements?produit='.$produit->getId());
-        self::assertSame(2, $this->client->getCrawler()->filter('tbody tr')->count());
-        self::assertSelectorTextContains('tbody', 'Salma Bennani');
+        // L'historique contient les mouvements validés avec l'utilisateur
+        $this->get('/api/mouvements', ['produit' => $produit->getId()]);
+        $elements = $this->json()['elements'];
+        self::assertCount(2, $elements);
+        self::assertSame('Salma Bennani', $elements[0]['utilisateur']['nom']);
 
         $mouvements = $this->em->getConnection()->fetchAllAssociative('SELECT type_mouvement, quantite, stock_avant, stock_apres FROM mouvement WHERE id_produit = ? ORDER BY id_mouvement', [$produit->getId()]);
         self::assertSame([
@@ -230,9 +297,9 @@ class CahierDesChargesTest extends WebTestCase
         ], array_map(fn ($m) => array_map(fn ($v) => is_numeric($v) ? (int) $v : $v, $m), $mouvements));
     }
 
-    // ---------------------------------------------------------------- Pages et export
+    // ---------------------------------------------------------------- Lecture de toutes les ressources
 
-    public function testToutesLesPagesDuGestionnaireEtDeLAdministrateurRepondent(): void
+    public function testToutesLesRessourcesDuGestionnaireEtDeLAdministrateurRepondent(): void
     {
         $this->client->loginUser($this->utilisateur('admin@technoplus.ma'));
         $conn = $this->em->getConnection();
@@ -242,36 +309,38 @@ class CahierDesChargesTest extends WebTestCase
         $idUtilisateur = $conn->fetchOne('SELECT MIN(id_utilisateur) FROM utilisateur');
 
         foreach ($conn->fetchFirstColumn('SELECT id_commande FROM commande') as $idCommande) {
-            $this->client->request('GET', '/commandes/'.$idCommande);
-            self::assertResponseIsSuccessful('/commandes/'.$idCommande);
+            $this->get('/api/commandes/'.$idCommande);
+            self::assertResponseIsSuccessful('/api/commandes/'.$idCommande);
+            self::assertArrayHasKey('lignes', $this->json()['commande']);
         }
         foreach ([
-            '/tableau-de-bord', '/alertes', '/produits', '/produits?etat=tous&tri=quantite&ordre=DESC', '/produits?q=HP',
-            '/produits/nouveau', '/produits/'.$idProduit, '/produits/'.$idProduit.'/modifier',
-            '/categories', '/categories/nouvelle', '/categories/'.$idCategorie.'/modifier',
-            '/fournisseurs', '/fournisseurs/nouveau', '/fournisseurs/'.$idFournisseur, '/fournisseurs/'.$idFournisseur.'/modifier',
-            '/mouvements', '/mouvements?type=sortie&debut=2020-01-01&fin=2030-12-31', '/mouvements/entree', '/mouvements/sortie',
-            '/commandes', '/commandes?statut=livree', '/commandes/nouvelle', '/rapports',
-            '/utilisateurs', '/utilisateurs/nouveau', '/utilisateurs/'.$idUtilisateur.'/modifier',
-            '/profil', '/notifications',
+            '/api', '/api/moi', '/api/tableau-de-bord', '/api/alertes', '/api/referentiels',
+            '/api/produits', '/api/produits?etat=tous&tri=quantite&ordre=DESC', '/api/produits?q=HP', '/api/produits/'.$idProduit,
+            '/api/categories', '/api/categories/'.$idCategorie,
+            '/api/fournisseurs', '/api/fournisseurs/'.$idFournisseur,
+            '/api/mouvements', '/api/mouvements?type=sortie&debut=2020-01-01&fin=2030-12-31',
+            '/api/commandes', '/api/commandes?statut=livree', '/api/rapports',
+            '/api/utilisateurs', '/api/utilisateurs/'.$idUtilisateur,
+            '/api/profil', '/api/notifications',
         ] as $url) {
-            $this->client->request('GET', $url);
+            $this->get($url);
             self::assertResponseIsSuccessful($url);
+            self::assertResponseHeaderSame('Content-Type', 'application/json');
         }
     }
 
-    public function testToutesLesPagesDeLEspaceFournisseurRepondent(): void
+    public function testToutesLesRessourcesDeLEspaceFournisseurRepondent(): void
     {
         $this->client->loginUser($this->utilisateur('fournisseur@marocinfo.ma'));
-        $this->client->request('GET', '/');
-        self::assertResponseRedirects('/espace-fournisseur');
+        $this->get('/api/moi');
+        self::assertSame('/espace-fournisseur', $this->json()['accueil']);
 
         $ids = $this->em->getConnection()->fetchFirstColumn(
             "SELECT c.id_commande FROM commande c JOIN fournisseur f ON f.id_fournisseur = c.id_fournisseur WHERE f.nom_entreprise = 'Maroc Informatique SARL'"
         );
-        foreach (array_merge(['/espace-fournisseur', '/espace-fournisseur/commandes', '/espace-fournisseur/factures', '/espace-fournisseur/paiements', '/espace-fournisseur/profil', '/notifications'],
-            array_map(fn ($id) => '/espace-fournisseur/commandes/'.$id, $ids)) as $url) {
-            $this->client->request('GET', $url);
+        foreach (array_merge(['/api/espace-fournisseur', '/api/espace-fournisseur/commandes', '/api/espace-fournisseur/factures', '/api/espace-fournisseur/paiements', '/api/espace-fournisseur/profil', '/api/notifications'],
+            array_map(fn ($id) => '/api/espace-fournisseur/commandes/'.$id, $ids)) as $url) {
+            $this->get($url);
             self::assertResponseIsSuccessful($url);
         }
     }
@@ -283,20 +352,23 @@ class CahierDesChargesTest extends WebTestCase
         $ligne = $conn->fetchAssociative('SELECT id_produit, quantite FROM ligne_commande WHERE id_commande = ?', [$idCommande]);
         $stockAvant = (int) $conn->fetchOne('SELECT quantite FROM produit WHERE id_produit = ?', [$ligne['id_produit']]);
 
+        // TechnoPlus ne peut pas réceptionner une commande qui n'est pas expédiée
+        $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
+        $this->post('/api/commandes/'.$idCommande.'/receptionner');
+        self::assertResponseStatusCodeSame(422);
+
         // Le fournisseur confirme puis expédie
         $this->client->loginUser($this->utilisateur('fournisseur@marocinfo.ma'));
-        $crawler = $this->client->request('GET', '/espace-fournisseur/commandes/'.$idCommande);
-        $this->client->submit($crawler->selectButton('Confirmer la commande')->form());
-        $crawler = $this->client->followRedirect();
-        $this->client->submit($crawler->selectButton('Confirmer l\'expédition')->form());
-        $this->client->followRedirect();
+        $this->post('/api/espace-fournisseur/commandes/'.$idCommande.'/confirmer');
+        self::assertResponseIsSuccessful();
+        $this->post('/api/espace-fournisseur/commandes/'.$idCommande.'/expedier', ['datePrevue' => (new \DateTimeImmutable('+2 days'))->format('Y-m-d'), 'commentaire' => 'Transporteur X']);
+        self::assertResponseIsSuccessful();
         self::assertSame('expediee', $conn->fetchOne('SELECT statut FROM commande WHERE id_commande = ?', [$idCommande]));
 
         // TechnoPlus réceptionne : le stock augmente et la facture est générée
         $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
-        $crawler = $this->client->request('GET', '/commandes/'.$idCommande);
-        $this->client->submit($crawler->selectButton('Réceptionner la livraison')->form());
-        $this->client->followRedirect();
+        $this->post('/api/commandes/'.$idCommande.'/receptionner');
+        self::assertResponseIsSuccessful();
 
         self::assertSame('livree', $conn->fetchOne('SELECT statut FROM commande WHERE id_commande = ?', [$idCommande]));
         self::assertSame($stockAvant + (int) $ligne['quantite'], (int) $conn->fetchOne('SELECT quantite FROM produit WHERE id_produit = ?', [$ligne['id_produit']]));
@@ -307,10 +379,7 @@ class CahierDesChargesTest extends WebTestCase
     {
         $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
         foreach (['etat_stock', 'mouvements', 'alertes'] as $type) {
-            $crawler = $this->client->request('GET', '/rapports');
-            $form = $crawler->selectButton('Exporter Excel')->form();
-            $form['rapport[type]']->select($type);
-            $this->client->submit($form);
+            $this->post('/api/rapports/export', ['type' => $type, 'dateDebut' => '2020-01-01', 'dateFin' => (new \DateTimeImmutable())->format('Y-m-d')]);
 
             self::assertResponseIsSuccessful();
             self::assertResponseHeaderSame('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -321,23 +390,54 @@ class CahierDesChargesTest extends WebTestCase
 
     // ---------------------------------------------------------------- Outils
 
-    private function seConnecterParFormulaire(string $email, string $motDePasse): void
+    private function seConnecter(string $email, string $motDePasse): void
     {
-        $crawler = $this->client->request('GET', '/connexion');
-        $this->client->submit($crawler->selectButton('Se connecter')->form([
-            'email' => $email,
-            'mot_de_passe' => $motDePasse,
-        ]));
+        $this->post('/api/connexion', ['email' => $email, 'mot_de_passe' => $motDePasse]);
     }
 
-    private function enregistrerMouvement(string $type, Produit $produit, int $quantite): void
+    private function get(string $url, array $parametres = []): void
     {
-        $crawler = $this->client->request('GET', '/mouvements/'.$type);
-        $form = $crawler->filter('form[data-formulaire-mouvement]')->form();
-        $form['mouvement_stock[produit]'] = (string) $produit->getId();
-        $form['mouvement_stock[quantite]'] = (string) $quantite;
-        $form['mouvement_stock[motif]'] = $type === 'entree' ? 'Réception fournisseur' : 'Vente';
-        $this->client->submit($form);
+        $this->client->request('GET', $url, $parametres, server: ['HTTP_ACCEPT' => 'application/json']);
+    }
+
+    private function post(string $url, array $donnees = [], array $entetes = []): void
+    {
+        $this->envoyer('POST', $url, $donnees, $entetes);
+    }
+
+    private function put(string $url, array $donnees): void
+    {
+        $this->envoyer('PUT', $url, $donnees);
+    }
+
+    private function supprimer(string $url): void
+    {
+        $this->envoyer('DELETE', $url);
+    }
+
+    /** Requête comme celle du frontend : JSON + en-tête X-Requested-With. */
+    private function envoyer(string $methode, string $url, array $donnees = [], array $entetes = []): void
+    {
+        $this->client->request($methode, $url, server: $entetes + [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest',
+        ], content: json_encode($donnees));
+    }
+
+    private function json(): array
+    {
+        return json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function mouvement(string $type, Produit $produit, int $quantite): void
+    {
+        $this->post('/api/mouvements/'.$type, [
+            'produit' => $produit->getId(),
+            'quantite' => $quantite,
+            'date' => (new \DateTimeImmutable())->format('Y-m-d'),
+            'motif' => $type === 'entree' ? 'Réception fournisseur' : 'Vente',
+        ]);
     }
 
     private function stockDe(Produit $produit): int
@@ -348,7 +448,7 @@ class CahierDesChargesTest extends WebTestCase
     private function creerProduit(string $reference, int $quantite, int $seuil): Produit
     {
         $produit = (new Produit())
-            ->setReference($reference.'-'.substr(uniqid(), -5))
+            ->setReference($reference.'-'.strtoupper(substr(uniqid(), -5)))
             ->setNom('Produit de test '.$reference)
             ->setCategorie($this->categorie())
             ->setPrixAchat('100.00')->setPrixVente('150.00')
@@ -367,23 +467,5 @@ class CahierDesChargesTest extends WebTestCase
     private function utilisateur(string $email): Utilisateur
     {
         return $this->em->getRepository(Utilisateur::class)->findOneBy(['email' => $email]);
-    }
-
-    private function jetonCsrf(string $intention): string
-    {
-        // Génère un jeton dans la session du client de test.
-        $crawler = $this->client->request('GET', '/notifications');
-        unset($crawler);
-        $session = $this->client->getRequest()->getSession();
-        $gestionnaire = static::getContainer()->get('security.csrf.token_manager');
-        $requestStack = static::getContainer()->get('request_stack');
-        $requete = $this->client->getRequest();
-        $requete->setSession($session);
-        $requestStack->push($requete);
-        $jeton = $gestionnaire->getToken($intention)->getValue();
-        $session->save();
-        $requestStack->pop();
-
-        return $jeton;
     }
 }

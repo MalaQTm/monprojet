@@ -6,10 +6,9 @@ use App\Entity\Utilisateur;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
 
 /**
@@ -23,7 +22,6 @@ class SecuriteSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Security $security,
-        private readonly UrlGeneratorInterface $urlGenerator,
     ) {
     }
 
@@ -60,8 +58,10 @@ class SecuriteSubscriber implements EventSubscriberInterface
         $derniere = $session->get('derniere_activite');
         if ($derniere !== null && (time() - (int) $derniere) > self::DELAI_INACTIVITE) {
             $this->security->logout(false);
-            $request->getSession()->getFlashBag()->add('warning', 'Votre session a expiré après 30 minutes d\'inactivité. Veuillez vous reconnecter.');
-            $event->setResponse(new RedirectResponse($this->urlGenerator->generate('app_connexion')));
+            $event->setResponse(new JsonResponse([
+                'message' => 'Votre session a expiré après 30 minutes d\'inactivité. Veuillez vous reconnecter.',
+                'code' => 'session_expiree',
+            ], JsonResponse::HTTP_UNAUTHORIZED));
 
             return;
         }

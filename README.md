@@ -5,11 +5,12 @@ Réalisée par le **Groupe 5** (Ingénieur informatique et réseaux, 2026/2027) 
 
 | Élément | Choix |
 |---|---|
-| Langage serveur | PHP 8.2 — framework **Symfony 7.4** |
+| Architecture | **Frontend et backend séparés** : `frontend/` (interface) appelle `backend/` (API JSON) |
+| Backend | PHP 8.2 — framework **Symfony 7.4**, API REST JSON sous `/api` |
 | Base de données | MySQL / MariaDB (XAMPP), ORM Doctrine |
-| Interface | HTML5, CSS3, **Bootstrap 5.3**, Bootstrap Icons, JavaScript, Chart.js |
+| Frontend | HTML5, CSS3, **Bootstrap 5.3**, Bootstrap Icons, JavaScript (modules ES, sans outil de build), Chart.js |
 | Export | Excel `.xlsx` (PhpSpreadsheet) |
-| Tests | PHPUnit (19 tests fonctionnels reprenant la section 12 du cahier) |
+| Tests | PHPUnit (24 tests de l'API reprenant la section 12 du cahier) |
 
 ---
 
@@ -38,14 +39,23 @@ Réalisée par le **Groupe 5** (Ingénieur informatique et réseaux, 2026/2027) 
      php bin/console app:donnees-demo --purger
      ```
    - **Avec phpMyAdmin** : importer `backend/database/01_creation_base.sql` puis `backend/database/02_donnees_demo.sql`.
-3. **Lancer l'application**. Deux méthodes au choix :
-   - Serveur PHP intégré, depuis `backend/` :
+3. **Lancer l'application**. Le projet comporte deux parties qui tournent ensemble :
+   l'**API** (backend, port 8000) et l'**interface** (frontend, port 8080). Trois méthodes au choix :
+   - **Le plus simple** : double-cliquer sur `demarrer.bat` à la racine du projet.
+     Il démarre l'API dans une fenêtre à part, puis l'interface, et ouvre le navigateur sur <http://127.0.0.1:8080>.
+   - **À la main**, dans deux terminaux ouverts à la racine `MonProjet` :
      ```powershell
-     php -S 127.0.0.1:8000 -t public router.php
+     php -S 127.0.0.1:8000 -t backend/public backend/router.php
      ```
-     puis ouvrir <http://127.0.0.1:8000>.
-   - **Apache de XAMPP** : ouvrir <http://localhost/MonProjet/backend/public/>
-     (le fichier `public/.htaccess` gère la réécriture d'URL, `mod_rewrite` doit être actif).
+     ```powershell
+     php -S 127.0.0.1:8080 -t frontend
+     ```
+     puis ouvrir <http://127.0.0.1:8080>.
+   - **Apache de XAMPP** : ouvrir <http://localhost/MonProjet/frontend/>. L'interface appelle alors
+     l'API sur <http://localhost/MonProjet/backend/public/api> (même origine ; `mod_rewrite` doit être actif).
+
+> Utilisez la même forme d'adresse pour les deux parties (`127.0.0.1` **ou** `localhost`, sans les mélanger) :
+> le cookie de session de l'API en dépend. L'adresse de l'API est calculée dans `frontend/js/config.js`.
 
 > La base `technoplus` de l'ancienne version n'est pas modifiée : la nouvelle application utilise la base **`technoplus_stock`**.
 > L'ancien script `backend/technoplus.sql` correspond à l'ancien schéma et n'est plus utilisé.
@@ -104,8 +114,10 @@ Ces comptes sont destinés à la démonstration : changez les mots de passe (men
 
 - **Mots de passe** hachés avec bcrypt (`password_hash` / `password_verify` via le composant PasswordHasher) ; jamais stockés en clair.
 - **Requêtes préparées** : tout l'accès aux données passe par Doctrine (requêtes paramétrées) → protection contre l'injection SQL.
-- **Validation côté serveur** de tous les formulaires (contraintes Symfony Validator) ; le JavaScript n'est qu'un complément.
-- **Protection CSRF** sur tous les formulaires et toutes les actions (suppression, changement de statut…).
+- **Validation côté serveur** de toutes les données reçues par l'API (contraintes Symfony Validator) ; les contrôles du navigateur ne sont qu'un confort.
+- **Protection CSRF** : toute requête qui modifie des données doit porter l'en-tête `X-Requested-With` (impossible à ajouter depuis un autre site sans autorisation CORS) et venir d'une origine autorisée.
+- **CORS** limité aux origines listées dans `CORS_ORIGINES` (`backend/.env`), avec cookies autorisés uniquement pour elles.
+- **Protection XSS** : le frontend échappe chaque valeur avant de l'afficher (gabarit `html` de `js/outils.js`) ; politique CSP dans `index.html`.
 - **Sessions** : cookie `HttpOnly` / `SameSite=Lax`, identifiant régénéré à la connexion, expiration après 30 min d'inactivité, destruction à la déconnexion.
 - **Contrôle des rôles** à chaque page et chaque action ; un fournisseur ne voit que ses propres commandes.
 - **Transactions MySQL** (COMMIT / ROLLBACK) pour chaque mouvement et pour la réception d'une commande.
@@ -113,6 +125,7 @@ Ces comptes sont destinés à la démonstration : changez les mots de passe (men
 - **Sauvegarde / restauration** : `backend/database/sauvegarder.bat` et `backend/database/restaurer.bat`.
 - **Confirmation** demandée avant chaque suppression ou action sensible.
 - Le dossier `backend/` est protégé par `.htaccess` : seul `public/` est exposé par Apache.
+- Les erreurs de l'API sont renvoyées en JSON sans détail technique (code 401, 403, 404, 409, 422 ou 500).
 
 ---
 
@@ -120,7 +133,8 @@ Ces comptes sont destinés à la démonstration : changez les mots de passe (men
 
 Les tests reprennent les cas de la **section 12** et les tests de sécurité de la **section 10.1.4** du cahier des charges
 (connexion valide / invalide, injection SQL, accès par rôle, référence en double, suppression de catégorie liée,
-entrée 12 + 8 = 20, sortie 20 − 3 = 17, sortie de 25 refusée, alerte au seuil, historique, export Excel, cycle de commande…).
+entrée 12 + 8 = 20, sortie 20 − 3 = 17, sortie de 25 refusée, alerte au seuil, historique, export Excel, cycle de commande…),
+ainsi que la protection CSRF et CORS de l'API. Ils appellent l'API comme le fait le frontend.
 
 Ils utilisent une base séparée `technoplus_stock_test`, recréée automatiquement. Depuis `backend/` :
 
@@ -133,26 +147,59 @@ php bin/phpunit --testdox
 ## 5. Architecture
 
 ```
-backend/
-├── assets/                 CSS (styles/app.css) et JavaScript (app.js) de l'interface
-├── config/                 Configuration Symfony (sécurité, base de données, Twig…)
-├── database/               Scripts SQL (création, données de démo, compte MySQL) + sauvegarde/restauration
-├── migrations/             Migration Doctrine du schéma
-├── public/                 Point d'entrée web (index.php, .htaccess)
-├── src/
-│   ├── Command/            app:donnees-demo (jeu de données de démonstration)
-│   ├── Controller/         Un contrôleur par module (Produit, Categorie, Mouvement, Commande…)
-│   ├── Dto/                Données des formulaires d'entrée / sortie
-│   ├── Entity/             Modèle de données (12 entités = 12 tables)
-│   ├── EventSubscriber/    Dernière connexion, expiration de session
-│   ├── Form/               Formulaires Symfony
-│   ├── Repository/         Requêtes (recherche, filtres, statistiques)
-│   ├── Security/           Vérification du statut du compte, page « Accès refusé »
-│   ├── Service/            Règles métier : StockService, CommandeService, RapportExcelService…
-│   └── Twig/               Filtres d'affichage (montants en DH…)
-├── templates/              Vues Twig (un dossier par module)
-└── tests/                  Tests fonctionnels PHPUnit
+MonProjet/
+├── demarrer.bat            Lance l'API (port 8000) et l'interface (port 8080)
+├── frontend/               Interface : fichiers statiques, aucune dépendance à installer
+│   ├── index.html          Page unique (Bootstrap, Chart.js, fenêtre de confirmation)
+│   ├── css/app.css         Thème de l'application
+│   └── js/
+│       ├── config.js       Adresse de l'API
+│       ├── api.js          Appels à l'API (fetch, cookie de session, erreurs)
+│       ├── routeur.js      Navigation par ancre (#/produits/12)
+│       ├── session.js      Utilisateur connecté, rôles, référentiels
+│       ├── layout.js       Menu latéral selon le rôle, barre supérieure, notifications
+│       ├── ui.js           Composants (badges, formulaires, pagination, messages)
+│       ├── outils.js       Gabarit HTML sécurisé, formats (DH, dates)
+│       ├── app.js          Point d'entrée : déclaration des pages et contrôle d'accès
+│       └── pages/          Une page par module (produits, mouvements, commandes, espace fournisseur…)
+└── backend/                API JSON Symfony
+    ├── config/             Configuration (sécurité, base de données, CORS…)
+    ├── database/           Scripts SQL (création, données de démo, compte MySQL) + sauvegarde/restauration
+    ├── migrations/         Migration Doctrine du schéma
+    ├── public/             Point d'entrée web (index.php, .htaccess)
+    ├── src/
+    │   ├── Api/            Normaliseur : conversion des entités en JSON
+    │   ├── Command/        app:donnees-demo (jeu de données de démonstration)
+    │   ├── Controller/Api/ Un contrôleur par module (Produit, Categorie, Mouvement, Commande…)
+    │   ├── Dto/            Données des entrées / sorties de stock
+    │   ├── Entity/         Modèle de données (12 entités = 12 tables)
+    │   ├── EventSubscriber/ CORS et protection CSRF de l'API, erreurs JSON, expiration de session
+    │   ├── Form/           Validation des données reçues
+    │   ├── Repository/     Requêtes (recherche, filtres, statistiques)
+    │   ├── Security/       Connexion JSON, réponses 401 / 403, vérification du statut du compte
+    │   └── Service/        Règles métier : StockService, CommandeService, RapportExcelService…
+    └── tests/              Tests fonctionnels PHPUnit de l'API
 ```
+
+### Principaux points d'accès de l'API
+
+Toutes les réponses sont en JSON. Les requêtes `POST`, `PUT` et `DELETE` envoient du JSON et l'en-tête `X-Requested-With: XMLHttpRequest`.
+
+| Méthode et chemin | Rôle requis | Usage |
+|---|---|---|
+| `POST /api/connexion` · `POST /api/deconnexion` · `GET /api/moi` | — | Session (corps : `email`, `mot_de_passe`) |
+| `GET /api/tableau-de-bord` · `GET /api/alertes` · `GET /api/referentiels` | gestionnaire | Indicateurs, alertes, listes de choix |
+| `GET/POST /api/produits` · `GET/PUT/DELETE /api/produits/{id}` · `POST …/{id}/statut` | gestionnaire | Produits |
+| `GET/POST /api/categories` · `GET/PUT/DELETE /api/categories/{id}` | gestionnaire | Catégories |
+| `GET/POST /api/fournisseurs` · `GET/PUT/DELETE /api/fournisseurs/{id}` · `POST …/{id}/statut` | gestionnaire | Fournisseurs |
+| `GET /api/mouvements` · `POST /api/mouvements/entree` · `POST /api/mouvements/sortie` | gestionnaire | Historique, entrées, sorties |
+| `GET/POST /api/commandes` · `GET /api/commandes/{id}` · `POST …/{id}/annuler`, `…/receptionner`, `…/paiements` | gestionnaire | Commandes fournisseurs |
+| `GET /api/rapports` · `POST /api/rapports/export` | gestionnaire | Export Excel (réponse : fichier `.xlsx`) |
+| `GET/POST /api/utilisateurs` · `GET/PUT/DELETE /api/utilisateurs/{id}` · `POST …/{id}/statut` | administrateur | Comptes |
+| `GET /api/profil` · `POST /api/profil/mot-de-passe` · `GET /api/notifications` · `POST …/{id}/lue`, `…/tout-lire` | connecté | Profil et notifications |
+| `GET /api/espace-fournisseur` · `…/commandes`, `…/commandes/{id}` · `POST …/confirmer`, `…/preparer`, `…/refuser`, `…/expedier` · `…/factures`, `…/paiements`, `GET/PUT …/profil` | fournisseur | Espace fournisseur |
+
+Liste complète : `php bin/console debug:router` depuis `backend/`.
 
 ### Modèle logique de données (MLD)
 
