@@ -10,7 +10,7 @@ Réalisée par le **Groupe 5** (Ingénieur informatique et réseaux, 2026/2027) 
 | Base de données | MySQL / MariaDB (XAMPP), ORM Doctrine |
 | Frontend | HTML5, CSS3, **Bootstrap 5.3**, Bootstrap Icons, JavaScript (modules ES, sans outil de build), Chart.js |
 | Export | Excel `.xlsx` (PhpSpreadsheet) |
-| Tests | PHPUnit (25 tests de l'API reprenant la section 12 du cahier) |
+| Tests | PHPUnit (30 tests : API reprenant la section 12 du cahier et e-mails) |
 
 ---
 
@@ -59,6 +59,36 @@ Réalisée par le **Groupe 5** (Ingénieur informatique et réseaux, 2026/2027) 
 
 > La base `technoplus` de l'ancienne version n'est pas modifiée : la nouvelle application utilise la base **`technoplus_stock`**.
 > L'ancien script `backend/technoplus.sql` correspond à l'ancien schéma et n'est plus utilisé.
+
+### E-mails entre l'administrateur et le fournisseur
+
+Deux boîtes Gmail échangent des e-mails réels, chacune envoyant depuis son propre compte :
+
+| Quand | De | À | Contenu |
+|---|---|---|---|
+| Un paiement est enregistré sur une commande (fiche commande → « Enregistrer le paiement ») | `fournisseurtechno@gmail.com` | `technoplusadmin@gmail.com` | Accusé de réception du paiement : montant, facture, reste à payer |
+| L'administrateur clique sur **« Relancer le fournisseur »** dans une commande dont la date de livraison est dépassée | `technoplusadmin@gmail.com` | `fournisseurtechno@gmail.com` | Demande de l'état de la commande et d'une nouvelle date (le fournisseur peut répondre directement) |
+
+Les e-mails partent immédiatement ; en cas de problème Gmail, le message d'erreur s'affiche dans l'application.
+Un paiement n'est jamais bloqué par un e-mail. Les données de démonstration contiennent une commande en retard
+(**CMD-2026-0003**) pour essayer la relance ; leur chargement n'envoie aucun e-mail.
+
+**Configuration (une fois par PC) :**
+
+1. Pour **chacun** des deux comptes Google : activer la **validation en deux étapes**, puis créer un
+   **mot de passe d'application** sur <https://myaccount.google.com/apppasswords>. Gmail refuse le mot de passe
+   habituel du compte : il faut ce code de 16 lettres (à saisir sans les espaces).
+2. Dans `backend/.env.local` (fichier personnel, jamais envoyé sur GitHub), mettre les deux lignes :
+   ```dotenv
+   MAILER_DSN=smtp://technoplusadmin%40gmail.com:CODE_ADMIN@smtp.gmail.com:587
+   MAILER_DSN_FOURNISSEUR=smtp://fournisseurtechno%40gmail.com:CODE_FOURNISSEUR@smtp.gmail.com:587
+   ```
+3. Vérifier avec la commande suivante (dans `backend/`), qui envoie un e-mail de test depuis chaque boîte :
+   ```powershell
+   php bin/console app:email:tester
+   ```
+4. *Facultatif* : relance automatique, une seule fois par commande en retard. Créer une tâche quotidienne dans le
+   Planificateur de tâches Windows qui exécute `backend/bin/relancer-commandes.bat`.
 
 ### Comptes de démonstration
 

@@ -233,6 +233,8 @@ export async function pageNouvelleCommande({ query }) {
 export async function pageCommande({ params }) {
     const [{ commande: c }, ref] = await Promise.all([api.get(`/commandes/${params.id}`), session.chargerReferentiels()]);
     const f = c.fournisseur;
+    const estEnRetard = c.datePrevue && c.datePrevue < aujourdhui() && !['livree', 'annulee'].includes(c.statut);
+    const peutRelancer = estEnRetard && session.utilisateur?.role === 'administrateur';
 
     const zone = afficherPage({
         titre: `Commande ${c.reference}`,
@@ -241,8 +243,10 @@ export async function pageCommande({ params }) {
         actions: html`
             ${c.actions.receptionnable ? html`<button class="btn btn-success" data-receptionner><i class="bi bi-box-arrow-in-down me-1"></i>Réceptionner la livraison</button>` : ''}
             ${c.actions.annulable ? html`<button class="btn btn-outline-danger" data-annuler><i class="bi bi-x-circle me-1"></i>Annuler la commande</button>` : ''}
+            ${peutRelancer ? html`<button class="btn btn-warning" data-relancer><i class="bi bi-envelope me-1"></i>Relancer le fournisseur</button>` : ''}
             <button type="button" class="btn btn-light" data-imprimer><i class="bi bi-printer me-1"></i>Imprimer</button>`,
         contenu: html`
+        ${estEnRetard ? html`<div class="alert alert-warning"><i class="bi bi-clock-history me-2"></i>La date de livraison prévue est dépassée.</div>` : ''}
         <div class="card mb-3"><div class="card-body pb-1">${etapesCommande(c)}</div></div>
         <div class="row g-3">
             <div class="col-lg-8">
@@ -321,11 +325,27 @@ export async function pageCommande({ params }) {
         }
     });
 
+    $('[data-relancer]', zone)?.addEventListener('click', async () => {
+        const ok = await confirmer({
+            titre: 'Relancer le fournisseur',
+            texte: `Envoyer un e-mail au fournisseur ${f.nomEntreprise} pour lui demander l’état de la commande ${c.reference} ?`,
+            bouton: 'Envoyer la relance',
+            classe: 'btn-warning',
+        });
+        if (!ok) return;
+        try {
+            const r = await api.post(`/commandes/${c.id}/relancer`);
+            message(r.message);
+        } catch (erreur) {
+            messageErreur(erreur);
+        }
+    });
+
     const formulairePaiement = $('#formulairePaiement', zone);
     if (formulairePaiement) {
         brancherFormulaire(formulairePaiement, async (donnees) => {
             const r = await api.post(`/commandes/${c.id}/paiements`, donnees);
-            message(r.message);
+            message(r.message, r.emailEnvoye === false ? 'warning' : 'success');
             naviguer(`/commandes/${c.id}`);
         });
     }

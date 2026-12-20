@@ -1,10 +1,10 @@
 @echo off
 rem ============================================================
 rem  TechnoPlus - demarrage de l'application (frontend + backend)
-rem   - backend  (API Symfony)       : http://127.0.0.1:8000/api
-rem   - frontend (HTML / CSS / JS)   : http://127.0.0.1:8080
+rem  - backend  (API Symfony)       : http://127.0.0.1:8000/api
+rem  - frontend (HTML / CSS / JS)   : http://127.0.0.1:8080
 rem  Prerequis : MySQL demarre dans le panneau XAMPP.
-rem  Fermez les deux fenetres (ou Ctrl+C) pour arreter.
+rem  Fermez les fenetres (ou Ctrl+C) pour arreter.
 rem ============================================================
 setlocal
 set "PHP=php"

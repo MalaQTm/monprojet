@@ -400,6 +400,46 @@ class CahierDesChargesTest extends WebTestCase
         self::assertSame('livree', $conn->fetchOne('SELECT statut FROM commande WHERE id_commande = ?', [$idCommande]));
         self::assertSame($stockAvant + (int) $ligne['quantite'], (int) $conn->fetchOne('SELECT quantite FROM produit WHERE id_produit = ?', [$ligne['id_produit']]));
         self::assertSame(1, (int) $conn->fetchOne('SELECT COUNT(*) FROM facture WHERE id_commande = ?', [$idCommande]));
+
+        // Paiement : le fournisseur confirme la réception par e-mail à l'administrateur
+        $reste = $this->json()['commande']['resteAPayer'];
+        $this->post('/api/commandes/'.$idCommande.'/paiements', ['montant' => $reste, 'datePaiement' => (new \DateTimeImmutable())->format('Y-m-d'), 'modePaiement' => 'virement']);
+        self::assertResponseStatusCodeSame(201);
+        self::assertTrue($this->json()['emailEnvoye']);
+        self::assertEmailCount(1);
+        $email = self::getMailerMessage();
+        self::assertEmailAddressContains($email, 'From', 'fournisseurtechno@gmail.com');
+        self::assertEmailAddressContains($email, 'To', 'technoplusadmin@gmail.com');
+        self::assertEmailTextBodyContains($email, 'entièrement réglée');
+    }
+
+    public function testLAdministrateurRelanceUnFournisseurEnRetardParEmail(): void
+    {
+        $conn = $this->em->getConnection();
+        // Commande expédiée par Maroc Informatique dont la date de livraison prévue est dépassée de 3 jours
+        $idCommande = $conn->fetchOne("SELECT c.id_commande FROM commande c JOIN fournisseur f ON f.id_fournisseur = c.id_fournisseur JOIN livraison l ON l.id_commande = c.id_commande WHERE f.nom_entreprise = 'Maroc Informatique SARL' AND c.statut = 'expediee' LIMIT 1");
+        self::assertNotFalse($idCommande, 'Les données de démonstration doivent contenir une commande expédiée.');
+        $conn->executeStatement('UPDATE livraison SET date_prevue = ? WHERE id_commande = ?', [(new \DateTimeImmutable('-3 days'))->format('Y-m-d'), $idCommande]);
+
+        // Un gestionnaire ne peut pas relancer : c'est le rôle de l'administrateur
+        $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
+        $this->post('/api/commandes/'.$idCommande.'/relancer');
+        self::assertResponseStatusCodeSame(403);
+
+        $this->client->loginUser($this->utilisateur('admin@technoplus.ma'));
+        $this->post('/api/commandes/'.$idCommande.'/relancer');
+        self::assertResponseIsSuccessful();
+        self::assertEmailCount(1);
+        $email = self::getMailerMessage();
+        self::assertEmailAddressContains($email, 'From', 'technoplusadmin@gmail.com');
+        self::assertEmailAddressContains($email, 'To', 'fournisseurtechno@gmail.com');
+        self::assertEmailTextBodyContains($email, '3 jours de retard');
+        self::assertSame(1, (int) $conn->fetchOne("SELECT COUNT(*) FROM notification n JOIN utilisateur u ON u.id_utilisateur = n.id_utilisateur WHERE u.email = 'fournisseur@marocinfo.ma' AND n.titre LIKE 'Relance%'"));
+
+        // Une commande qui n'est pas en retard ne peut pas être relancée
+        $autre = $conn->fetchOne("SELECT id_commande FROM commande WHERE statut = 'livree' LIMIT 1");
+        $this->post('/api/commandes/'.$autre.'/relancer');
+        self::assertResponseStatusCodeSame(422);
     }
 
     public function testExportExcelDesRapports(): void

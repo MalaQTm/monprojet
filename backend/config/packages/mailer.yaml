@@ -1,3 +1,6 @@
 framework:
     mailer:
-        dsn: '%env(MAILER_DSN)%'
+        # Deux boîtes Gmail : chaque e-mail choisit la sienne avec l'en-tête « X-Transport ».
+        transports:
+            admin: '%env(MAILER_DSN)%'               # technoplusadmin@gmail.com (par défaut)
+            fournisseur: '%env(MAILER_DSN_FOURNISSEUR)%' # fournisseurtechno@gmail.com

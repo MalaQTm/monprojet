@@ -46,6 +46,9 @@ class Livraison
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $commentaire = null;
 
+    #[ORM\Column(name: 'date_relance_automatique_envoyee_le', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $dateRelanceAutomatiqueEnvoyeeLe = null;
+
     public function getId(): ?int { return $this->id; }
 
     public function getCommande(): ?Commande { return $this->commande; }
@@ -63,4 +66,7 @@ class Livraison
 
     public function getCommentaire(): ?string { return $this->commentaire; }
     public function setCommentaire(?string $commentaire): static { $this->commentaire = $commentaire; return $this; }
+
+    public function getDateRelanceAutomatiqueEnvoyeeLe(): ?\DateTimeImmutable { return $this->dateRelanceAutomatiqueEnvoyeeLe; }
+    public function setDateRelanceAutomatiqueEnvoyeeLe(?\DateTimeImmutable $date): static { $this->dateRelanceAutomatiqueEnvoyeeLe = $date; return $this; }
 }

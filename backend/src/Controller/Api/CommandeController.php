@@ -4,6 +4,7 @@ namespace App\Controller\Api;
 
 use App\Entity\Commande;
 use App\Entity\Paiement;
+use App\Entity\Utilisateur;
 use App\Form\CommandeType;
 use App\Form\PaiementType;
 use App\Pagination\Pagination;
@@ -103,10 +104,20 @@ class CommandeController extends AbstractApiController
         if (!$formulaire->isValid()) {
             return $this->erreursFormulaire($formulaire);
         }
-        $this->service->enregistrerPaiement($commande, $paiement);
+        $avertissement = $this->service->enregistrerPaiement($commande, $paiement);
 
-        return $this->succes('Le paiement a été enregistré.', [
+        return $this->succes($avertissement ?? 'Le paiement a été enregistré. Le fournisseur en a confirmé la réception par e-mail à l’administrateur.', [
             'commande' => $this->normaliseur()->commandeDetail($commande),
+            'emailEnvoye' => $avertissement === null,
         ], Response::HTTP_CREATED);
+    }
+
+    #[Route('/{id}/relancer', name: 'api_commande_relancer', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function relancer(Commande $commande): JsonResponse
+    {
+        $this->service->relancerFournisseur($commande, $this->getUser() instanceof Utilisateur ? $this->getUser() : null);
+
+        return $this->succes(sprintf('E-mail de relance envoyé au fournisseur pour la commande %s.', $commande->getReference()));
     }
 }

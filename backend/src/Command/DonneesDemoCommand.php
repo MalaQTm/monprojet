@@ -267,7 +267,7 @@ class DonneesDemoCommand extends Command
         $this->commandes->confirmer($c1);
         $this->commandes->expedier($c1, new \DateTimeImmutable('today'), 'Transporteur CTM');
         $this->commandes->receptionner($c1, $auteur);
-        $this->commandes->enregistrerPaiement($c1, (new Paiement())->setMontant((string) $c1->getResteAPayer())->setModePaiement('virement')->setReferenceOperation('VIR-2026-0412'));
+        $this->commandes->enregistrerPaiement($c1, (new Paiement())->setMontant((string) $c1->getResteAPayer())->setModePaiement('virement')->setReferenceOperation('VIR-2026-0412'), envoyerEmail: false);
 
         // Livrée, partiellement payée
         $c2 = $nouvelle('Sud Bureautique', ['IMP-EPS-L3250' => 4, 'ACC-TON-HP59A' => 6]);
@@ -275,13 +275,15 @@ class DonneesDemoCommand extends Command
         $this->commandes->preparer($c2);
         $this->commandes->expedier($c2, new \DateTimeImmutable('today'), null);
         $this->commandes->receptionner($c2, $auteur);
-        $this->commandes->enregistrerPaiement($c2, (new Paiement())->setMontant('5000.00')->setModePaiement('cheque')->setReferenceOperation('CHQ 0058213'));
+        $this->commandes->enregistrerPaiement($c2, (new Paiement())->setMontant('5000.00')->setModePaiement('cheque')->setReferenceOperation('CHQ 0058213'), envoyerEmail: false);
 
-        // Expédiée : à réceptionner
+        // Expédiée mais en retard (livraison prévue il y a 4 jours) : l'administrateur peut relancer le fournisseur
         $c3 = $nouvelle('Maroc Informatique SARL', ['PC-HP-450G9' => 5, 'ECR-LG-22MK' => 8, 'USB-SAN-64' => 50]);
         $this->commandes->confirmer($c3);
         $this->commandes->preparer($c3);
-        $this->commandes->expedier($c3, new \DateTimeImmutable('+1 day'), 'Livraison par nos soins, n° de suivi MI-55821');
+        $this->commandes->expedier($c3, new \DateTimeImmutable('today'), 'Livraison par nos soins, n° de suivi MI-55821');
+        $c3->getLivraison()?->setDatePrevue(new \DateTimeImmutable('-4 days'));
+        $this->em->flush();
 
         // Confirmée
         $c4 = $nouvelle('Maroc Informatique SARL', ['UC-HP-PRO400' => 3, 'CLV-LOG-MK270' => 10]);

@@ -11,6 +11,7 @@ use App\Entity\Utilisateur;
 use App\Exception\OperationRefuseeException;
 use App\Repository\CommandeRepository;
 use App\Repository\FactureRepository;
+use App\Repository\LivraisonRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -24,8 +25,10 @@ class CommandeService
         private readonly EntityManagerInterface $em,
         private readonly CommandeRepository $commandes,
         private readonly FactureRepository $factures,
+        private readonly LivraisonRepository $livraisons,
         private readonly StockService $stock,
         private readonly NotificationService $notifications,
+        private readonly EmailCommandeService $emails,
         private readonly TransactionService $transaction,
     ) {
     }
@@ -166,7 +169,12 @@ class CommandeService
         });
     }
 
-    public function enregistrerPaiement(Commande $commande, Paiement $paiement): void
+    /**
+     * @param bool $envoyerEmail false pour le chargement des données de démonstration (aucun e-mail réel)
+     *
+     * @return string|null avertissement si l'e-mail du fournisseur à l'administrateur n'a pas pu partir
+     */
+    public function enregistrerPaiement(Commande $commande, Paiement $paiement, bool $envoyerEmail = true): ?string
     {
         $facture = $commande->getFacture();
         if ($commande->getStatut() !== Commande::STATUT_LIVREE || $facture === null) {
@@ -192,6 +200,69 @@ class CommandeService
                 '/espace-fournisseur/paiements',
             );
         });
+
+        // Après l'enregistrement : le fournisseur confirme la réception du paiement à l'administrateur par e-mail.
+        return $envoyerEmail ? $this->emails->confirmerPaiementAuAdministrateur($commande, $paiement) : null;
+    }
+
+    /** L'administrateur demande par e-mail au fournisseur l'état d'une commande en retard. */
+    public function relancerFournisseur(Commande $commande, ?Utilisateur $auteur = null): void
+    {
+        if (!$this->estEnRetard($commande)) {
+            throw new OperationRefuseeException('Cette commande n’est pas en retard ou est déjà clôturée.');
+        }
+
+        $this->emails->relancerFournisseur($commande, $auteur);
+        $this->transaction->executer(function () use ($commande): void {
+            $this->notifications->notifierFournisseur(
+                $commande->getFournisseur(),
+                'Relance : commande '.$commande->getReference(),
+                sprintf('TechnoPlus vous demande l’état de la commande %s, dont la livraison était prévue le %s.', $commande->getReference(), $commande->getLivraison()?->getDatePrevue()?->format('d/m/Y')),
+                Notification::TYPE_COMMANDE,
+                '/espace-fournisseur/commandes/'.$commande->getId(),
+            );
+        });
+    }
+
+    /**
+     * Relance automatique (une seule fois) de chaque commande en retard.
+     *
+     * @return array{0: int, 1: string[]} nombre de relances envoyées et erreurs rencontrées
+     */
+    public function relancerAutomatiquementEnRetard(): array
+    {
+        $nombreRelances = 0;
+        $erreurs = [];
+
+        foreach ($this->livraisons->findEnRetardPourRelanceAutomatique() as $livraison) {
+            $commande = $livraison->getCommande();
+            if ($commande === null || !$this->estEnRetard($commande)) {
+                continue;
+            }
+            try {
+                $this->relancerFournisseur($commande);
+            } catch (OperationRefuseeException $e) {
+                $erreurs[] = $commande->getReference().' : '.$e->getMessage();
+                continue;
+            }
+            $livraison->setDateRelanceAutomatiqueEnvoyeeLe(new \DateTimeImmutable());
+            $this->em->flush();
+            ++$nombreRelances;
+        }
+
+        return [$nombreRelances, $erreurs];
+    }
+
+    private function estEnRetard(Commande $commande): bool
+    {
+        $livraison = $commande->getLivraison();
+        $datePrevue = $livraison?->getDatePrevue();
+
+        return $livraison !== null
+            && $datePrevue !== null
+            && $datePrevue < new \DateTimeImmutable('today')
+            && !in_array($livraison->getStatut(), [Livraison::STATUT_LIVREE, Livraison::STATUT_ANNULEE], true)
+            && !in_array($commande->getStatut(), [Commande::STATUT_LIVREE, Commande::STATUT_ANNULEE], true);
     }
 
     /** @param string[] $statutsAutorises */
