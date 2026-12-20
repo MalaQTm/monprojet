@@ -240,7 +240,8 @@ export function brancherFormulaire(formulaire, traitement) {
         } catch (erreur) {
             if (erreur instanceof ErreurApi && erreur.statut === 422 && Object.keys(erreur.erreurs).length) {
                 afficherErreurs(formulaire, erreur);
-            } else if (erreur instanceof ErreurApi && erreur.statut !== 401) {
+            } else if (erreur instanceof ErreurApi) {
+                // Y compris 401 : identifiants refusés ou compte utilisé dans le mauvais espace.
                 afficherErreurs(formulaire, { message: erreur.message, erreurs: {} });
             } else {
                 messageErreur(erreur);

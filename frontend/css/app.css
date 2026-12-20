@@ -308,3 +308,19 @@ a .tp-kpi:hover, a.tp-kpi:hover { transform: translateY(-2px); box-shadow: 0 10p
 /* Lien de retour vers la page d'accueil publique (page de connexion) */
 .tp-retour-accueil { display: inline-flex; align-items: center; gap: .4rem; margin-bottom: 1.6rem; color: #64748b; font-size: .92rem; font-weight: 500; text-decoration: none; }
 .tp-retour-accueil:hover { color: var(--tp-primaire); }
+
+/* ---------- Connexion par espace ---------- */
+.tp-espace-badge { display: flex; width: fit-content; align-items: center; gap: .45rem; margin-bottom: .9rem; padding: .35rem .75rem; border-radius: 999px; background: var(--tp-primaire-clair); color: var(--tp-primaire-fonce); font-size: .85rem; font-weight: 600; }
+.tp-choix-espace { display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.2rem; border: 1px solid #e2e8f0; border-radius: 14px; color: #0f172a; text-decoration: none; transition: border-color .2s, box-shadow .2s, transform .2s; }
+.tp-choix-espace:hover { border-color: var(--tp-primaire); box-shadow: 0 10px 24px rgba(37, 99, 235, .12); transform: translateY(-2px); color: #0f172a; }
+.tp-choix-espace strong { display: block; font-size: 1.05rem; }
+.tp-choix-espace small { color: #64748b; }
+.tp-choix-espace > .bi-chevron-right { color: #94a3b8; }
+.tp-choix-icone { width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center; flex-shrink: 0; background: var(--tp-primaire-clair); color: var(--tp-primaire); font-size: 1.35rem; }
+.tp-connexion-admin .tp-connexion-visuel {
+    background: radial-gradient(circle at 15% 15%, rgba(245, 158, 11, .35) 0, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(239, 68, 68, .28) 0, transparent 40%),
+                #0f172a;
+}
+.tp-connexion-admin .tp-marque-logo { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+.tp-connexion-admin .tp-espace-badge { background: #fef3c7; color: #92400e; }

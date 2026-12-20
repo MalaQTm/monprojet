@@ -10,7 +10,7 @@ Réalisée par le **Groupe 5** (Ingénieur informatique et réseaux, 2026/2027) 
 | Base de données | MySQL / MariaDB (XAMPP), ORM Doctrine |
 | Frontend | HTML5, CSS3, **Bootstrap 5.3**, Bootstrap Icons, JavaScript (modules ES, sans outil de build), Chart.js |
 | Export | Excel `.xlsx` (PhpSpreadsheet) |
-| Tests | PHPUnit (24 tests de l'API reprenant la section 12 du cahier) |
+| Tests | PHPUnit (25 tests de l'API reprenant la section 12 du cahier) |
 
 ---
 
@@ -62,12 +62,16 @@ Réalisée par le **Groupe 5** (Ingénieur informatique et réseaux, 2026/2027) 
 
 ### Comptes de démonstration
 
-| Rôle | E-mail | Mot de passe |
-|---|---|---|
-| Administrateur | `admin@technoplus.ma` | `Admin@2026` |
-| Gestionnaire de stock | `gestionnaire@technoplus.ma` | `Gestion@2026` |
-| Gestionnaire de stock | `stock@technoplus.ma` | `Gestion@2026` |
-| Fournisseur (Maroc Informatique SARL) | `fournisseur@marocinfo.ma` | `Fournisseur@2026` |
+| Rôle | E-mail | Mot de passe | Page de connexion |
+|---|---|---|---|
+| Administrateur | `admin@technoplus.ma` | `Admin@2026` | `#/admin` (lien « Accès administrateur » en bas de l'accueil) |
+| Gestionnaire de stock | `gestionnaire@technoplus.ma` | `Gestion@2026` | `#/connexion/gestionnaire` |
+| Gestionnaire de stock | `stock@technoplus.ma` | `Gestion@2026` | `#/connexion/gestionnaire` |
+| Fournisseur (Maroc Informatique SARL) | `fournisseur@marocinfo.ma` | `Fournisseur@2026` | `#/connexion/fournisseur` |
+
+Le bouton **Connexion** de la page d'accueil propose l'espace gestionnaire et l'espace fournisseur ;
+l'administrateur dispose d'un accès séparé. L'API n'accepte un compte que dans son propre espace
+(un administrateur est refusé sur la page gestionnaire, et inversement).
 
 Ces comptes sont destinés à la démonstration : changez les mots de passe (menu *Mon profil*) avant toute utilisation réelle.
 
@@ -187,7 +191,7 @@ Toutes les réponses sont en JSON. Les requêtes `POST`, `PUT` et `DELETE` envoi
 
 | Méthode et chemin | Rôle requis | Usage |
 |---|---|---|
-| `POST /api/connexion` · `POST /api/deconnexion` · `GET /api/moi` | — | Session (corps : `email`, `mot_de_passe`) |
+| `POST /api/connexion` · `POST /api/deconnexion` · `GET /api/moi` | — | Session (corps : `email`, `mot_de_passe`, `espace` = `gestionnaire`, `fournisseur` ou `administrateur`) |
 | `GET /api/tableau-de-bord` · `GET /api/alertes` · `GET /api/referentiels` | gestionnaire | Indicateurs, alertes, listes de choix |
 | `GET/POST /api/produits` · `GET/PUT/DELETE /api/produits/{id}` · `POST …/{id}/statut` | gestionnaire | Produits |
 | `GET/POST /api/categories` · `GET/PUT/DELETE /api/categories/{id}` | gestionnaire | Catégories |

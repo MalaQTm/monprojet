@@ -16,6 +16,14 @@ const TEXTES = {
         menu: 'Ouvrir le menu',
         langue: 'Langue',
         seConnecter: 'Se connecter',
+        connexion: 'Connexion',
+        choisirEspace: 'Choisissez votre espace',
+        espaces: {
+            gestionnaire: ['Espace gestionnaire', 'Stock, commandes et rapports'],
+            fournisseur: ['Espace fournisseur', 'Commandes, factures et paiements'],
+            administrateur: ['Espace administrateur', 'Comptes, rôles et supervision'],
+        },
+        accesAdmin: 'Accès administrateur',
         monEspace: 'Mon espace',
         badge: 'Gestion de stock intelligente',
         titreA: 'Votre matériel informatique,',
@@ -88,7 +96,6 @@ const TEXTES = {
         pied: {
             texte: 'La plateforme de gestion de stock de TechnoPlus, distributeur de matériel informatique à Casablanca.',
             navigation: 'Navigation', espaces: 'Espaces', contact: 'Contact',
-            espacesListe: ['Administrateur', 'Gestionnaire de stock', 'Fournisseur'],
             adresse: 'Casablanca, Maroc', horaires: 'Du lundi au vendredi, 9 h – 18 h',
             droits: 'Tous droits réservés.', credit: 'Projet réalisé par le Groupe 5 · Ingénierie informatique et réseaux', haut: 'Retour en haut',
         },
@@ -118,6 +125,14 @@ const TEXTES = {
         menu: 'Open menu',
         langue: 'Language',
         seConnecter: 'Sign in',
+        connexion: 'Sign in',
+        choisirEspace: 'Choose your workspace',
+        espaces: {
+            gestionnaire: ['Stock manager workspace', 'Stock, orders and reports'],
+            fournisseur: ['Supplier workspace', 'Orders, invoices and payments'],
+            administrateur: ['Administrator workspace', 'Accounts, roles and oversight'],
+        },
+        accesAdmin: 'Administrator access',
         monEspace: 'My workspace',
         badge: 'Smart inventory management',
         titreA: 'Your IT equipment,',
@@ -190,7 +205,6 @@ const TEXTES = {
         pied: {
             texte: 'The inventory management platform of TechnoPlus, IT equipment distributor in Casablanca.',
             navigation: 'Navigation', espaces: 'Workspaces', contact: 'Contact',
-            espacesListe: ['Administrator', 'Stock manager', 'Supplier'],
             adresse: 'Casablanca, Morocco', horaires: 'Monday to Friday, 9 am – 6 pm',
             droits: 'All rights reserved.', credit: 'Project by Group 5 · Computer and network engineering', haut: 'Back to top',
         },
@@ -219,6 +233,10 @@ const TEXTES = {
 const ICONES_SERVICES = ['bi-box-seam', 'bi-arrow-left-right', 'bi-bell', 'bi-truck', 'bi-graph-up-arrow', 'bi-file-earmark-spreadsheet'];
 const ICONES_ROLES = ['bi-shield-lock', 'bi-boxes', 'bi-buildings'];
 const SECTIONS = ['accueil', 'apropos', 'services', 'communaute', 'aide'];
+/** Pages de connexion de chaque espace ; l'administrateur a son propre accès, hors du menu « Connexion ». */
+const CONNEXION = { gestionnaire: '#/connexion/gestionnaire', fournisseur: '#/connexion/fournisseur', administrateur: '#/admin' };
+const ROLES_ESPACES = ['administrateur', 'gestionnaire', 'fournisseur'];
+const ICONES_ESPACES = { gestionnaire: 'bi-boxes', fournisseur: 'bi-truck', administrateur: 'bi-shield-lock' };
 
 let langue = localStorage.getItem('tp-langue') === 'en' ? 'en' : 'fr';
 let arreterPagePrecedente = null;
@@ -362,8 +380,20 @@ function etoiles() {
 function gabarit(T, connecte) {
     const boutonEspace = connecte
         ? html`<a href="#${session.accueil}" class="a-btn a-btn-creme a-btn-petit"><i class="bi bi-grid-1x2"></i><span>${T.monEspace}</span></a>`
-        : html`<a href="#/connexion" class="a-btn a-btn-creme a-btn-petit"><i class="bi bi-box-arrow-in-right"></i><span>${T.seConnecter}</span></a>`;
+        : html`<div class="a-connexion">
+            <button type="button" class="a-btn a-btn-creme a-btn-petit" data-connexion-menu aria-haspopup="true" aria-expanded="false">
+                <i class="bi bi-box-arrow-in-right"></i><span>${T.connexion}</span><i class="bi bi-chevron-down a-chevron"></i>
+            </button>
+            <div class="a-connexion-menu" role="menu">
+                <div class="a-connexion-titre">${T.choisirEspace}</div>
+                ${['gestionnaire', 'fournisseur'].map((cle) => html`<a href="${CONNEXION[cle]}" role="menuitem">
+                    <i class="bi ${ICONES_ESPACES[cle]}"></i><span><strong>${T.espaces[cle][0]}</strong><small>${T.espaces[cle][1]}</small></span>
+                </a>`)}
+            </div>
+        </div>`;
     const lienEspace = connecte ? `#${session.accueil}` : '#/connexion';
+    /** Lien vers l'espace d'un rôle : son espace si l'on est connecté, sinon sa page de connexion. */
+    const lienRole = (cle) => (connecte ? `#${session.accueil}` : CONNEXION[cle]);
 
     return html`<div class="a-page">
     <div class="a-etoiles" aria-hidden="true">
@@ -484,13 +514,13 @@ function gabarit(T, connecte) {
                         <i class="bi ${ICONES_ROLES[i]}"></i>
                         <h3>${titre}</h3><p>${texte}</p>
                         <ul>${points.map((p) => html`<li><i class="bi bi-check-circle"></i><span>${p}</span></li>`)}</ul>
-                        <a href="${lienEspace}" class="a-btn ${i === 1 ? 'a-btn-creme' : 'a-btn-contour'}">${T.communaute.acceder}<i class="bi bi-arrow-right"></i></a>
+                        <a href="${lienRole(ROLES_ESPACES[i])}" class="a-btn ${i === 1 ? 'a-btn-creme' : 'a-btn-contour'}">${T.communaute.acceder}<i class="bi bi-arrow-right"></i></a>
                     </article>`)}
                 </div>
                 <div class="a-bandeau a-verre a-revele">
                     <i class="bi bi-truck"></i>
                     <div><h3>${T.communaute.bandeauTitre}</h3><p>${T.communaute.bandeauTexte}</p></div>
-                    <a href="${lienEspace}" class="a-btn a-btn-contour">${T.communaute.bandeauBouton}<i class="bi bi-arrow-right"></i></a>
+                    <a href="${lienRole('fournisseur')}" class="a-btn a-btn-contour">${T.communaute.bandeauBouton}<i class="bi bi-arrow-right"></i></a>
                 </div>
             </div>
         </section>
@@ -543,7 +573,7 @@ function gabarit(T, connecte) {
                 </div>
                 <div>
                     <h4>${T.pied.espaces}</h4>
-                    <ul>${T.pied.espacesListe.map((nom) => html`<li><a href="${lienEspace}">${nom}</a></li>`)}</ul>
+                    <ul>${ROLES_ESPACES.map((cle) => html`<li><a href="${lienRole(cle)}"><i class="bi ${ICONES_ESPACES[cle]}"></i>${T.espaces[cle][0]}</a></li>`)}</ul>
                 </div>
                 <div>
                     <h4>${T.pied.contact}</h4>
@@ -556,6 +586,7 @@ function gabarit(T, connecte) {
             </div>
             <div class="a-pied-bas">
                 <span>© ${new Date().getFullYear()} ${NOM_APPLICATION}. ${T.pied.droits} ${T.pied.credit}</span>
+                <a href="${CONNEXION.administrateur}" class="a-lien-admin"><i class="bi bi-shield-lock"></i>${T.accesAdmin}</a>
                 <button type="button" class="a-rond a-haut" data-section="accueil" aria-label="${T.pied.haut}"><i class="bi bi-arrow-up"></i></button>
             </div>
         </div>
@@ -896,11 +927,28 @@ export function pageAccueil({ garderDefilement = false } = {}) {
     majEntete();
 
     const boutonMenu = $('[data-menu]', racine);
+    const menuConnexion = $('.a-connexion', racine);
+    const fermerConnexion = () => {
+        if (!menuConnexion) return;
+        menuConnexion.classList.remove('ouvert');
+        $('[data-connexion-menu]', menuConnexion).setAttribute('aria-expanded', 'false');
+    };
     const fermerMenu = () => {
         racine.classList.remove('menu-ouvert');
         boutonMenu.setAttribute('aria-expanded', 'false');
     };
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') fermerConnexion();
+    }, { signal });
     racine.addEventListener('click', (e) => {
+        const boutonConnexion = e.target.closest('[data-connexion-menu]');
+        if (boutonConnexion) {
+            const ouvert = menuConnexion.classList.toggle('ouvert');
+            boutonConnexion.setAttribute('aria-expanded', String(ouvert));
+            fermerMenu();
+            return;
+        }
+        if (!e.target.closest('.a-connexion-menu')) fermerConnexion();
         const lien = e.target.closest('[data-section]');
         if (lien) {
             allerA(lien.dataset.section);

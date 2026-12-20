@@ -47,6 +47,33 @@ class CahierDesChargesTest extends WebTestCase
         self::assertSame('Salma Bennani', $this->json()['utilisateur']['nom']);
     }
 
+    public function testChaqueCompteNeSeConnecteQueDansSonEspace(): void
+    {
+        foreach ([
+            ['gestionnaire@technoplus.ma', 'Gestion@2026', 'gestionnaire', 200],
+            ['gestionnaire@technoplus.ma', 'Gestion@2026', 'administrateur', 401],
+            ['gestionnaire@technoplus.ma', 'Gestion@2026', 'fournisseur', 401],
+            ['admin@technoplus.ma', 'Admin@2026', 'gestionnaire', 401],
+            ['admin@technoplus.ma', 'Admin@2026', 'administrateur', 200],
+            ['fournisseur@marocinfo.ma', 'Fournisseur@2026', 'gestionnaire', 401],
+            ['fournisseur@marocinfo.ma', 'Fournisseur@2026', 'fournisseur', 200],
+        ] as [$email, $motDePasse, $espace, $statut]) {
+            $this->post('/api/connexion', ['email' => $email, 'mot_de_passe' => $motDePasse, 'espace' => $espace]);
+            self::assertResponseStatusCodeSame($statut, "$email dans l'espace $espace");
+            if ($statut === 401) {
+                self::assertStringContainsString('espace', $this->json()['message']);
+                $this->get('/api/moi');
+                self::assertResponseStatusCodeSame(401, 'Aucune session ne doit être ouverte après un refus.');
+            } else {
+                $this->post('/api/deconnexion');
+            }
+        }
+
+        // Le contrôle d'espace n'intervient qu'après le mot de passe : aucune information sur le compte.
+        $this->post('/api/connexion', ['email' => 'admin@technoplus.ma', 'mot_de_passe' => 'faux', 'espace' => 'gestionnaire']);
+        self::assertSame('Identifiants invalides.', $this->json()['message']);
+    }
+
     public function testConnexionAvecMotDePasseIncorrectEstRefusee(): void
     {
         $this->seConnecter('gestionnaire@technoplus.ma', 'mauvais-mot-de-passe');

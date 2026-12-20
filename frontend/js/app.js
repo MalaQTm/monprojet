@@ -9,7 +9,9 @@ import { session } from './session.js';
 import { chargement, message, messageErreur } from './ui.js';
 import { $ } from './outils.js';
 
-import { memoriserDestination, pageConnexion } from './pages/connexion.js';
+import {
+    cheminConnexionPourPage, cheminConnexionPourRole, espacePourChemin, memoriserDestination, pageConnexion,
+} from './pages/connexion.js';
 import { pageAccueil, quitterAccueil } from './pages/accueil.js';
 import { pageAlertes, pageTableauDeBord } from './pages/tableau-de-bord.js';
 import { pageFormulaireProduit, pageProduit, pageProduits } from './pages/produits.js';
@@ -61,11 +63,12 @@ route('/espace-fournisseur/profil', pageProfilFournisseur, 'ROLE_FOURNISSEUR');
 // Session expirée ou fermée côté serveur pendant l'utilisation.
 quandNonConnecte((erreur) => {
     if (!session.estConnecte()) return;
+    const role = session.utilisateur?.role;
     session.vider();
     message(erreur.message, 'warning');
     const { chemin, query } = adresseCourante();
     memoriserDestination(chemin, query);
-    naviguer('/connexion');
+    naviguer(cheminConnexionPourRole(role));
 });
 
 let numeroAffichage = 0;
@@ -90,7 +93,9 @@ async function afficher() {
     }
     quitterAccueil();
 
-    if (chemin === '/connexion') {
+    // Pages de connexion : choix (#/connexion), gestionnaire, fournisseur, administrateur (#/admin).
+    const espace = espacePourChemin(chemin);
+    if (espace !== undefined) {
         // Déjà connecté (cookie de session valide) : directement vers l'accueil du rôle.
         let connecte = session.estConnecte();
         if (!connecte && premierAffichage) {
@@ -101,7 +106,7 @@ async function afficher() {
             naviguer(session.accueil);
             return;
         }
-        pageConnexion();
+        pageConnexion(espace);
         return;
     }
 
@@ -117,7 +122,7 @@ async function afficher() {
         }
         if (!connecte) {
             memoriserDestination(chemin, query);
-            naviguer('/connexion');
+            naviguer(cheminConnexionPourPage(chemin));
             return;
         }
     }

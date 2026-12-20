@@ -404,3 +404,24 @@
     .a-page *, .a-page *::before, .a-page *::after { animation: none !important; transition: none !important; }
     .a-revele { opacity: 1; transform: none; }
 }
+
+/* ---------- Menu « Connexion » (gestionnaire / fournisseur) et accès administrateur ---------- */
+.a-connexion { position: relative; }
+.a-chevron { font-size: .75rem; transition: transform .25s; }
+.a-connexion.ouvert .a-chevron { transform: rotate(180deg); }
+.a-connexion-menu {
+    position: absolute; right: 0; top: calc(100% + .65rem); z-index: 80; width: min(310px, calc(100vw - 2rem));
+    padding: .5rem; border-radius: 16px; background: rgba(9, 16, 52, .98); border: 1px solid rgba(160, 185, 255, .25);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .5); opacity: 0; visibility: hidden; transform: translateY(-6px);
+    transition: opacity .2s, transform .2s, visibility .2s;
+}
+.a-connexion.ouvert .a-connexion-menu { opacity: 1; visibility: visible; transform: none; }
+.a-connexion-titre { padding: .45rem .8rem .35rem; font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--a-doux); }
+.a-connexion-menu a { display: flex; align-items: center; gap: .85rem; padding: .75rem .8rem; border-radius: 12px; color: var(--a-texte); transition: background .2s; }
+.a-connexion-menu a:hover, .a-connexion-menu a:focus-visible { background: rgba(255, 255, 255, .07); color: #fff; }
+.a-connexion-menu a > i { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; font-size: 1.15rem; color: #0b1540; background: linear-gradient(140deg, var(--a-creme), var(--a-or)); }
+.a-connexion-menu strong { display: block; color: #fff; font-weight: 600; }
+.a-connexion-menu small { color: var(--a-doux); }
+.a-lien-admin { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .85rem; border: 1px solid var(--a-ligne); border-radius: 999px; color: var(--a-doux); font-size: .88rem; transition: color .2s, border-color .2s; }
+.a-lien-admin:hover { color: var(--a-creme); border-color: rgba(253, 240, 213, .45); }
+@media (max-width: 575.98px) { .a-outils .a-chevron { display: none; } }
