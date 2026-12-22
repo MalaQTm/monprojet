@@ -83,6 +83,7 @@ export { ongletsStatut };
 
 export async function pageCommandes({ query }) {
     const [donnees, ref] = await Promise.all([api.get('/commandes', query), session.chargerReferentiels()]);
+    const admin = session.utilisateur?.role === 'administrateur';
 
     const zone = afficherPage({
         titre: 'Commandes fournisseurs',
@@ -101,7 +102,7 @@ export async function pageCommandes({ query }) {
         </div></form>
         <div class="card">
             <div class="table-responsive"><table class="table table-hover">
-                <thead><tr><th>Référence</th><th>Date</th><th>Fournisseur</th><th class="text-end">Articles</th><th class="text-end">Montant HT</th><th>Livraison prévue</th><th>Statut</th></tr></thead>
+                <thead><tr><th>Référence</th><th>Date</th><th>Fournisseur</th><th class="text-end">Articles</th><th class="text-end">Montant HT</th><th>Livraison prévue</th><th>Statut</th>${admin ? html`<th class="text-end">E-mail</th>` : ''}</tr></thead>
                 <tbody>${donnees.elements.length ? donnees.elements.map((c) => html`<tr>
                     <td><a href="#/commandes/${c.id}" class="fw-semibold">${c.reference}</a></td>
                     <td class="small text-nowrap">${date(c.dateCommande)}</td>
@@ -110,7 +111,8 @@ export async function pageCommandes({ query }) {
                     <td class="text-end text-nowrap">${dh(c.montantTotal)}</td>
                     <td class="small">${c.datePrevue ? date(c.datePrevue) : '—'}</td>
                     <td>${statutCommande(c)}</td>
-                </tr>`) : html`<tr><td colspan="7">${vide('bi-cart', 'Aucune commande ne correspond à ces critères.', '#/commandes/nouvelle', 'Nouvelle commande')}</td></tr>`}</tbody>
+                    ${admin ? html`<td class="text-end">${c.actions?.relancable ? html`<a href="#/commandes/${c.id}" class="btn btn-sm ${c.actions.enRetard ? 'btn-warning' : 'btn-outline-primary'} text-nowrap" title="Envoyer un e-mail au fournisseur"><i class="bi bi-envelope me-1"></i>E-mail</a>` : ''}</td>` : ''}
+                </tr>`) : html`<tr><td colspan="${admin ? 8 : 7}">${vide('bi-cart', 'Aucune commande ne correspond à ces critères.', '#/commandes/nouvelle', 'Nouvelle commande')}</td></tr>`}</tbody>
             </table></div>
             ${pagination(donnees.pagination, (page) => lien('/commandes', { ...query, page }))}
         </div>`,
@@ -234,7 +236,7 @@ export async function pageCommande({ params }) {
     const [{ commande: c }, ref] = await Promise.all([api.get(`/commandes/${params.id}`), session.chargerReferentiels()]);
     const f = c.fournisseur;
     const estEnRetard = c.actions.enRetard;
-    const peutRelancer = estEnRetard && session.utilisateur?.role === 'administrateur';
+    const peutRelancer = (c.actions.relancable ?? estEnRetard) && session.utilisateur?.role === 'administrateur';
 
     const zone = afficherPage({
         titre: `Commande ${c.reference}`,
@@ -243,11 +245,31 @@ export async function pageCommande({ params }) {
         actions: html`
             ${c.actions.receptionnable ? html`<button class="btn btn-success" data-receptionner><i class="bi bi-box-arrow-in-down me-1"></i>Réceptionner la livraison</button>` : ''}
             ${c.actions.annulable ? html`<button class="btn btn-outline-danger" data-annuler><i class="bi bi-x-circle me-1"></i>Annuler la commande</button>` : ''}
-            ${peutRelancer ? html`<button class="btn btn-warning" data-relancer><i class="bi bi-envelope me-1"></i>Relancer le fournisseur</button>` : ''}
+            ${peutRelancer ? html`<button class="btn ${estEnRetard ? 'btn-warning' : 'btn-outline-primary'}" data-relancer><i class="bi bi-envelope me-1"></i>${estEnRetard ? 'Relancer le fournisseur' : 'Envoyer un e-mail au fournisseur'}</button>` : ''}
             <button type="button" class="btn btn-light" data-imprimer><i class="bi bi-printer me-1"></i>Imprimer</button>`,
         contenu: html`
         ${estEnRetard ? html`<div class="alert alert-warning"><i class="bi bi-clock-history me-2"></i>La date de livraison prévue est dépassée.</div>` : ''}
         <div class="card mb-3"><div class="card-body pb-1">${etapesCommande(c)}</div></div>
+        ${peutRelancer ? html`<form id="formulaireRelance" class="card ${estEnRetard ? 'border-warning' : 'border-primary-subtle'} mb-3" novalidate>
+            <div class="card-header ${estEnRetard ? 'text-warning-emphasis' : 'text-primary-emphasis'}"><i class="bi ${estEnRetard ? 'bi-exclamation-triangle' : 'bi-envelope'} me-2"></i>${estEnRetard ? 'Livraison en retard — e-mail au fournisseur' : 'E-mail au fournisseur'}</div>
+            <div class="card-body">
+                <p class="small text-secondary">${estEnRetard ? `La livraison était prévue le ${date(c.datePrevue)}. ` : ''}Votre message sera envoyé par e-mail à ${f.nomEntreprise}, avec une copie à l’administrateur.</p>
+                ${zoneErreurs()}
+                ${champ({
+                    nom: 'message',
+                    label: 'Message au fournisseur',
+                    type: 'textarea',
+                    valeur: estEnRetard
+                        ? `La livraison de la commande ${c.reference} était prévue le ${date(c.datePrevue)}. Pourriez-vous nous communiquer son état actuel et une nouvelle date de livraison estimée ? Merci.`
+                        : `Pourriez-vous nous communiquer l’état actuel de la commande ${c.reference} et une date de livraison estimée ? Merci.`,
+                    requis: true,
+                    lignes: 4,
+                    aide: 'Entre 10 et 2000 caractères.',
+                    attrs: html`minlength="10" maxlength="2000"`,
+                })}
+                <button type="submit" class="btn ${estEnRetard ? 'btn-warning' : 'btn-primary'}"><i class="bi bi-envelope me-1"></i>Envoyer l’e-mail</button>
+            </div>
+        </form>` : ''}
         <div class="row g-3">
             <div class="col-lg-8">
                 ${detailCommande(c)}
@@ -325,21 +347,21 @@ export async function pageCommande({ params }) {
         }
     });
 
-    $('[data-relancer]', zone)?.addEventListener('click', async () => {
-        const ok = await confirmer({
-            titre: 'Relancer le fournisseur',
-            texte: `Envoyer un e-mail au fournisseur ${f.nomEntreprise} pour lui demander l’état de la commande ${c.reference} ?`,
-            bouton: 'Envoyer la relance',
-            classe: 'btn-warning',
-        });
-        if (!ok) return;
-        try {
-            const r = await api.post(`/commandes/${c.id}/relancer`);
-            message(r.message);
-        } catch (erreur) {
-            messageErreur(erreur);
-        }
+    // Le bouton du haut amène au formulaire d'e-mail.
+    $('[data-relancer]', zone)?.addEventListener('click', () => {
+        const formulaire = $('#formulaireRelance', zone);
+        formulaire?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $('textarea', formulaire)?.focus();
     });
+
+    const formulaireRelance = $('#formulaireRelance', zone);
+    if (formulaireRelance) {
+        brancherFormulaire(formulaireRelance, async (donnees) => {
+            const r = await api.post(`/commandes/${c.id}/relancer`, donnees);
+            message(r.message);
+            naviguer(`/commandes/${c.id}`);
+        });
+    }
 
     const formulairePaiement = $('#formulairePaiement', zone);
     if (formulairePaiement) {

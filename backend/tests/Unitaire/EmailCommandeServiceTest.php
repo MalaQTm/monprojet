@@ -58,6 +58,46 @@ class EmailCommandeServiceTest extends TestCase
         $this->service($mailer)->relancerFournisseur($this->commande(new \DateTimeImmutable('-2 days')));
     }
 
+    public function testLAdministrateurContacteLeFournisseurDUneCommandeSansRetard(): void
+    {
+        $mailer = $this->createMock(MailerInterface::class);
+        $mailer->expects(self::once())
+            ->method('send')
+            ->with(self::callback(static function (Email $email): bool {
+                self::assertSame('fournisseurtechno@gmail.com', $email->getTo()[0]->getAddress());
+                self::assertStringContainsString('suivi', $email->getSubject());
+                self::assertStringNotContainsString('retard', $email->getTextBody());
+                self::assertStringContainsString('non communiquée', $email->getTextBody());
+
+                return true;
+            }));
+
+        $commande = $this->createMock(Commande::class);
+        $commande->method('getReference')->willReturn('CMD-2026-0005');
+        $commande->method('getFournisseur')->willReturn((new Fournisseur())->setNomEntreprise('Fournisseur Exemple'));
+        $commande->method('getLignes')->willReturn(new ArrayCollection());
+        $commande->method('getLivraison')->willReturn(new Livraison());
+
+        $this->service($mailer)->relancerFournisseur($commande);
+    }
+
+    public function testLeMessageDeLAdministrateurEstEnvoyeAvecCopie(): void
+    {
+        $mailer = $this->createMock(MailerInterface::class);
+        $mailer->expects(self::once())
+            ->method('send')
+            ->with(self::callback(static function (Email $email): bool {
+                self::assertSame('fournisseurtechno@gmail.com', $email->getTo()[0]->getAddress());
+                self::assertSame('technoplusadmin@gmail.com', $email->getCc()[0]->getAddress());
+                self::assertStringContainsString('Merci de livrer avant vendredi.', $email->getTextBody());
+                self::assertStringNotContainsString('Pouvez-vous nous indiquer', $email->getTextBody());
+
+                return true;
+            }));
+
+        $this->service($mailer)->relancerFournisseur($this->commande(new \DateTimeImmutable('-2 days')), null, 'Merci de livrer avant vendredi.');
+    }
+
     public function testUnPaiementNEstJamaisBloqueParUneErreurGmail(): void
     {
         $mailer = $this->createMock(MailerInterface::class);

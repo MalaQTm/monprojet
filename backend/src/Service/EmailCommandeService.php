@@ -91,31 +91,34 @@ class EmailCommandeService
      *
      * @throws OperationRefuseeException si l'e-mail ne peut pas être envoyé (message affiché à l'administrateur)
      */
-    public function relancerFournisseur(Commande $commande, ?Utilisateur $auteur = null): void
+    public function relancerFournisseur(Commande $commande, ?Utilisateur $auteur = null, ?string $message = null): void
     {
         if (!$this->estConfigure(self::TRANSPORT_ADMIN)) {
             throw new OperationRefuseeException('La relance n’a pas été envoyée : la boîte Gmail de l’administrateur n’est pas configurée (MAILER_DSN dans backend/.env.local).');
         }
         $livraison = $commande->getLivraison();
         $datePrevue = $livraison?->getDatePrevue();
-        if ($datePrevue === null) {
-            throw new OperationRefuseeException('Une relance exige une date de livraison prévue.');
-        }
+        $aujourdhui = new \DateTimeImmutable('today');
+        $enRetard = $datePrevue !== null && $datePrevue->setTime(0, 0) < $aujourdhui;
 
-        $joursRetard = (int) $datePrevue->setTime(0, 0)->diff(new \DateTimeImmutable('today'))->format('%a');
         $nomFournisseur = $commande->getFournisseur()?->getNomEntreprise() ?? 'votre entreprise';
         $articles = [];
         foreach ($commande->getLignes() as $ligne) {
             $articles[] = sprintf('%d × %s', $ligne->getQuantite(), $ligne->getProduit()?->getNom() ?? 'Produit');
         }
+        $details = [
+            'Commande' => $commande->getReference(),
+            'Date de commande' => $commande->getDateCommande()?->format('d/m/Y') ?? '—',
+            'Statut' => $commande->getStatutLibelle(),
+            'Livraison prévue' => $datePrevue?->format('d/m/Y') ?? 'non communiquée',
+        ];
 
-        $email = $this->email(
-            self::TRANSPORT_ADMIN,
-            new Address($this->adminEmail, 'TechnoPlus — Administration'),
-            $this->fournisseurEmail,
-            sprintf('Commande %s en retard — quel est son état ?', $commande->getReference()),
-            'Relance de commande en retard',
-            [
+        if ($enRetard) {
+            // Commande en retard : relance avec le nombre de jours de retard.
+            $joursRetard = (int) $datePrevue->setTime(0, 0)->diff($aujourdhui)->format('%a');
+            $sujet = sprintf('Commande %s en retard — quel est son état ?', $commande->getReference());
+            $titre = 'Relance de commande en retard';
+            $paragraphes = [
                 sprintf('Bonjour %s,', $nomFournisseur),
                 sprintf(
                     'La livraison de notre commande %s était prévue le %s ; elle accuse aujourd’hui %d jour%s de retard.',
@@ -125,16 +128,38 @@ class EmailCommandeService
                     $joursRetard > 1 ? 's' : '',
                 ),
                 'Pouvez-vous nous indiquer l’état actuel de cette commande et une nouvelle date de livraison estimée ? Il suffit de répondre à cet e-mail.',
-            ],
-            [
-                'Commande' => $commande->getReference(),
-                'Date de commande' => $commande->getDateCommande()?->format('d/m/Y') ?? '—',
-                'Livraison prévue' => $datePrevue->format('d/m/Y'),
-                'Retard' => sprintf('%d jour%s', $joursRetard, $joursRetard > 1 ? 's' : ''),
-                'Articles' => implode(', ', $articles) ?: '—',
-            ],
+            ];
+            $details['Retard'] = sprintf('%d jour%s', $joursRetard, $joursRetard > 1 ? 's' : '');
+        } else {
+            // Commande en cours, pas (encore) en retard : simple demande de suivi.
+            $sujet = sprintf('Commande %s — suivi de la commande', $commande->getReference());
+            $titre = 'Suivi de commande';
+            $paragraphes = [
+                sprintf('Bonjour %s,', $nomFournisseur),
+                sprintf('Nous revenons vers vous au sujet de notre commande %s.', $commande->getReference()),
+                $datePrevue === null
+                    ? 'Pouvez-vous nous indiquer l’état actuel de cette commande et une date de livraison estimée ? Il suffit de répondre à cet e-mail.'
+                    : 'Pouvez-vous nous confirmer l’état actuel de cette commande et la date de livraison prévue ? Il suffit de répondre à cet e-mail.',
+            ];
+        }
+        $details['Articles'] = implode(', ', $articles) ?: '—';
+
+        // Message rédigé par l'administrateur : il remplace le texte standard (la salutation est conservée).
+        if ($message !== null && trim($message) !== '') {
+            $paragraphes = [$paragraphes[0], ...preg_split('/\R{2,}/u', trim($message))];
+        }
+
+        $email = $this->email(
+            self::TRANSPORT_ADMIN,
+            new Address($this->adminEmail, 'TechnoPlus — Administration'),
+            $this->fournisseurEmail,
+            $sujet,
+            $titre,
+            $paragraphes,
+            $details,
             sprintf("Cordialement,\n%s\nTechnoPlus — Casablanca", $auteur?->getNom() ?? 'L’administration'),
         );
+        $email->cc($this->adminEmail); // copie à l'administrateur
 
         try {
             $this->mailer->send($email);
@@ -227,7 +252,7 @@ class EmailCommandeService
     private static function expliquer(TransportExceptionInterface $e): string
     {
         $message = $e->getMessage();
-        if (str_contains($message, '535') || stripos($message, 'Username and Password not accepted') !== false) {
+        if (str_contains($message, '535') || str_contains($message, '534') || stripos($message, 'Username and Password not accepted') !== false) {
             return 'Gmail refuse l’identifiant ou le mot de passe. Utilisez un « mot de passe d’application » Gmail (16 lettres), pas le mot de passe habituel du compte.';
         }
         if (stripos($message, 'Connection could not be established') !== false || stripos($message, 'timed out') !== false) {

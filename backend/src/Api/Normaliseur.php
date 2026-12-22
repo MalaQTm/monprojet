@@ -191,6 +191,7 @@ class Normaliseur
                 'receptionnable' => $c->isReceptionnable(),
                 'cloturee' => $c->isCloturee(),
                 'enRetard' => $c->isEnRetard(),
+                'relancable' => !$c->isCloturee(),
             ],
         ];
     }

@@ -115,12 +115,28 @@ class CommandeController extends AbstractApiController
         ], Response::HTTP_CREATED);
     }
 
+    /**
+     * L'administrateur envoie un e-mail au fournisseur (copie à l'administrateur).
+     * Corps JSON facultatif : { "message": "…" } (10 à 2000 caractères) ; sans message, un texte standard est envoyé.
+     */
     #[Route('/{id}/relancer', name: 'api_commande_relancer', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/{id}/relance-fournisseur', name: 'api_commande_relance_fournisseur', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsGranted('ROLE_ADMIN')]
-    public function relancer(Commande $commande): JsonResponse
+    public function relancer(Request $request, Commande $commande): JsonResponse
     {
-        $this->service->relancerFournisseur($commande, $this->getUser() instanceof Utilisateur ? $this->getUser() : null);
+        $texte = trim((string) ($this->donnees($request)['message'] ?? ''));
+        if ($texte !== '' && (mb_strlen($texte) < 10 || mb_strlen($texte) > 2000)) {
+            return $this->refus('Le message doit contenir entre 10 et 2000 caractères.');
+        }
 
-        return $this->succes(sprintf('E-mail de relance envoyé au fournisseur pour la commande %s.', $commande->getReference()));
+        $avertissement = $this->service->relancerFournisseur($commande, $this->getUser() instanceof Utilisateur ? $this->getUser() : null, $texte !== '' ? $texte : null);
+        $nom = $commande->getFournisseur()?->getNomEntreprise() ?? 'le fournisseur';
+
+        return $this->succes(
+            $avertissement === null
+                ? sprintf('Message envoyé à %s par e-mail (copie à l’administrateur) et enregistré dans ses notifications.', $nom)
+                : sprintf('Message enregistré : %s le verra dans ses notifications. %s', $nom, $avertissement),
+            ['emailEnvoye' => $avertissement === null],
+        );
     }
 }

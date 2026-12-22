@@ -209,23 +209,53 @@ class CommandeService
         return $envoyerEmail ? $this->emails->confirmerPaiementAuAdministrateur($commande, $paiement) : null;
     }
 
-    /** L'administrateur demande par e-mail au fournisseur l'état d'une commande en retard. */
-    public function relancerFournisseur(Commande $commande, ?Utilisateur $auteur = null): void
+    /**
+     * L'administrateur envoie un message au fournisseur au sujet d'une commande en cours (en retard ou non).
+     * Le message est toujours enregistré dans les notifications de l'espace fournisseur ; il part aussi par e-mail
+     * si la boîte Gmail est configurée.
+     *
+     * @return string|null avertissement si l'e-mail n'a pas pu partir (le message reste enregistré), sinon null
+     */
+    public function relancerFournisseur(Commande $commande, ?Utilisateur $auteur = null, ?string $message = null, bool $exigerEmail = false): ?string
     {
-        if (!$this->estEnRetard($commande)) {
-            throw new OperationRefuseeException('Cette commande n’est pas en retard ou est déjà clôturée.');
+        if (!$this->estRelancable($commande)) {
+            throw new OperationRefuseeException('Cette commande est déjà clôturée : le fournisseur ne peut plus être relancé.');
         }
 
-        $this->emails->relancerFournisseur($commande, $auteur);
-        $this->transaction->executer(function () use ($commande): void {
-            $this->notifications->notifierFournisseur(
+        $avertissement = null;
+        try {
+            $this->emails->relancerFournisseur($commande, $auteur, $message);
+        } catch (OperationRefuseeException $e) {
+            if ($exigerEmail) {
+                throw $e; // relance automatique : rien n'est enregistré si l'e-mail ne part pas
+            }
+            $avertissement = $e->getMessage();
+        }
+
+        $datePrevue = $commande->getLivraison()?->getDatePrevue();
+        $texte = $message !== null && trim($message) !== ''
+            ? trim($message)
+            : ($datePrevue !== null
+                ? sprintf('TechnoPlus vous demande l’état de la commande %s, dont la livraison est prévue le %s.', $commande->getReference(), $datePrevue->format('d/m/Y'))
+                : sprintf('TechnoPlus vous demande l’état de la commande %s et une date de livraison estimée.', $commande->getReference()));
+
+        $destinataires = 0;
+        $this->transaction->executer(function () use ($commande, $texte, &$destinataires): void {
+            $destinataires = $this->notifications->notifierFournisseur(
                 $commande->getFournisseur(),
                 'Relance : commande '.$commande->getReference(),
-                sprintf('TechnoPlus vous demande l’état de la commande %s, dont la livraison était prévue le %s.', $commande->getReference(), $commande->getLivraison()?->getDatePrevue()?->format('d/m/Y')),
+                $texte,
                 Notification::TYPE_COMMANDE,
                 '/espace-fournisseur/commandes/'.$commande->getId(),
             );
         });
+
+        if ($destinataires === 0 && $avertissement !== null) {
+            // Ni e-mail ni compte fournisseur : le message n'a atteint personne.
+            throw new OperationRefuseeException($avertissement.' De plus, ce fournisseur n’a pas de compte actif pour recevoir le message dans l’application (Fournisseurs → créer son compte).');
+        }
+
+        return $avertissement;
     }
 
     /**
@@ -244,7 +274,7 @@ class CommandeService
                 continue;
             }
             try {
-                $this->relancerFournisseur($commande);
+                $this->relancerFournisseur($commande, null, null, true);
             } catch (OperationRefuseeException $e) {
                 $erreurs[] = $commande->getReference().' : '.$e->getMessage();
                 continue;
@@ -255,6 +285,13 @@ class CommandeService
         }
 
         return [$nombreRelances, $erreurs];
+    }
+
+    /** Une commande peut être relancée tant qu'elle n'est ni clôturée ni livrée / annulée côté livraison. */
+    private function estRelancable(Commande $commande): bool
+    {
+        return !$commande->isCloturee()
+            && !in_array($commande->getLivraison()?->getStatut(), [Livraison::STATUT_LIVREE, Livraison::STATUT_ANNULEE], true);
     }
 
     private function estEnRetard(Commande $commande): bool
