@@ -3,6 +3,7 @@
 namespace App\Tests\Fonctionnel;
 
 use App\Entity\Categorie;
+use App\Entity\Fournisseur;
 use App\Entity\Produit;
 use App\Entity\Utilisateur;
 use Doctrine\ORM\EntityManagerInterface;
@@ -311,6 +312,22 @@ class CahierDesChargesTest extends WebTestCase
         $this->get('/api/alertes');
         self::assertContains($produit->getId(), array_column($this->json()['elements'], 'id'));
 
+        // RG09 : l'équipe stock (gestionnaires et administrateur) reçoit une notification « Stock faible »
+        foreach (['gestionnaire@technoplus.ma', 'stock@technoplus.ma', 'admin@technoplus.ma'] as $email) {
+            $this->client->loginUser($this->utilisateur($email));
+            $this->get('/api/moi');
+            $alerte = $this->json()['notifications'][0];
+            self::assertSame('Stock faible', $alerte['titre'], $email);
+            self::assertStringContainsString('TEST-SCENARIO', $alerte['message']);
+            self::assertSame('/alertes', $alerte['lien']);
+            self::assertGreaterThan(0, $this->json()['compteurs']['alertes']);
+        }
+        // Le fournisseur n'est pas concerné par les alertes de stock
+        $this->client->loginUser($this->utilisateur('fournisseur@marocinfo.ma'));
+        $this->get('/api/moi');
+        self::assertNotContains('Stock faible', array_column($this->json()['notifications'], 'titre'));
+        $this->client->loginUser($this->utilisateur('gestionnaire@technoplus.ma'));
+
         // L'historique contient les mouvements validés avec l'utilisateur
         $this->get('/api/mouvements', ['produit' => $produit->getId()]);
         $elements = $this->json()['elements'];
@@ -411,6 +428,54 @@ class CahierDesChargesTest extends WebTestCase
         self::assertEmailAddressContains($email, 'From', 'fournisseurtechno@gmail.com');
         self::assertEmailAddressContains($email, 'To', 'technoplusadmin@gmail.com');
         self::assertEmailTextBodyContains($email, 'entièrement réglée');
+    }
+
+    public function testUneCommandeDeLAdministrateurApparaitDansLesNotificationsDuFournisseur(): void
+    {
+        $conn = $this->em->getConnection();
+        $idMaroc = (int) $conn->fetchOne("SELECT id_fournisseur FROM fournisseur WHERE nom_entreprise = 'Maroc Informatique SARL'");
+        $idAtlas = (int) $conn->fetchOne("SELECT id_fournisseur FROM fournisseur WHERE nom_entreprise = 'Atlas Distribution IT'");
+        $idProduit = (int) $conn->fetchOne('SELECT id_produit FROM produit WHERE statut = 1 LIMIT 1');
+        $lignes = [['produit' => $idProduit, 'quantite' => 3, 'prixUnitaire' => '100.00']];
+
+        $this->client->loginUser($this->utilisateur('admin@technoplus.ma'));
+        $this->post('/api/commandes', ['fournisseur' => $idMaroc, 'lignes' => $lignes]);
+        self::assertResponseStatusCodeSame(201);
+        self::assertTrue($this->json()['fournisseurNotifie']);
+        $reference = $this->json()['commande']['reference'];
+        $idCommande = $this->json()['commande']['id'];
+
+        // Le fournisseur voit la nouvelle commande, non lue, dans sa cloche
+        $this->client->loginUser($this->utilisateur('fournisseur@marocinfo.ma'));
+        $this->get('/api/moi');
+        $notification = $this->json()['notifications'][0];
+        self::assertSame('Nouvelle commande '.$reference, $notification['titre']);
+        self::assertFalse($notification['lue']);
+        self::assertSame('/espace-fournisseur/commandes/'.$idCommande, $notification['lien']);
+        self::assertGreaterThan(0, $this->json()['compteurs']['notificationsNonLues']);
+
+        // Chaque fournisseur a son compte : une commande chez Atlas arrive chez Atlas, et pas chez Maroc Informatique
+        $this->client->loginUser($this->utilisateur('admin@technoplus.ma'));
+        $this->post('/api/commandes', ['fournisseur' => $idAtlas, 'lignes' => $lignes]);
+        self::assertResponseStatusCodeSame(201);
+        self::assertTrue($this->json()['fournisseurNotifie']);
+        $referenceAtlas = $this->json()['commande']['reference'];
+        $this->client->loginUser($this->utilisateur('fournisseur@atlas-it.ma'));
+        $this->get('/api/moi');
+        self::assertSame('Nouvelle commande '.$referenceAtlas, $this->json()['notifications'][0]['titre']);
+        $this->client->loginUser($this->utilisateur('fournisseur@marocinfo.ma'));
+        $this->get('/api/moi');
+        self::assertNotContains('Nouvelle commande '.$referenceAtlas, array_column($this->json()['notifications'], 'titre'));
+
+        // Fournisseur sans compte : l'administrateur est averti que personne ne verra la commande
+        $sansCompte = (new Fournisseur())->setNomEntreprise('Fournisseur Sans Compte')->setNomContact('Test')->setTelephone('0522 00 00 00')->setEmail('sans-compte@exemple.ma')->setAdresse('Casablanca');
+        $this->em->persist($sansCompte);
+        $this->em->flush();
+        $this->client->loginUser($this->utilisateur('admin@technoplus.ma'));
+        $this->post('/api/commandes', ['fournisseur' => $sansCompte->getId(), 'lignes' => $lignes]);
+        self::assertResponseStatusCodeSame(201);
+        self::assertFalse($this->json()['fournisseurNotifie']);
+        self::assertStringContainsString('pas de compte actif', $this->json()['message']);
     }
 
     public function testLAdministrateurRelanceUnFournisseurEnRetardParEmail(): void

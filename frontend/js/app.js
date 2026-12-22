@@ -3,7 +3,7 @@
  * Déclare les pages, vérifie la session et le rôle avant chaque affichage.
  */
 import { quandNonConnecte } from './api.js';
-import { afficherErreurPage, afficherStructure, rafraichirCompteurs } from './layout.js';
+import { afficherErreurPage, afficherStructure, rafraichirCompteurs, surveillerNotifications } from './layout.js';
 import { adresseCourante, demarrerRouteur, naviguer, route, trouver } from './routeur.js';
 import { session } from './session.js';
 import { chargement, message, messageErreur } from './ui.js';
@@ -135,6 +135,7 @@ async function afficher() {
     }
 
     afficherStructure(chemin);
+    surveillerNotifications();
     const correspondance = trouver(chemin);
     if (!correspondance) {
         afficherErreurPage({ statut: 404, message: 'Cette page n\'existe pas.' });

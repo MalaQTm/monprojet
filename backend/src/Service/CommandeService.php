@@ -33,7 +33,8 @@ class CommandeService
     ) {
     }
 
-    public function creer(Commande $commande, Utilisateur $auteur): void
+    /** @return int nombre de comptes fournisseur qui ont reçu la notification de la nouvelle commande */
+    public function creer(Commande $commande, Utilisateur $auteur): int
     {
         if (!$commande->getFournisseur()?->isActif()) {
             throw new OperationRefuseeException('Impossible de commander auprès d\'un fournisseur désactivé.');
@@ -47,7 +48,8 @@ class CommandeService
             $produitsVus[$id] = true;
         }
 
-        $this->transaction->executer(function () use ($commande, $auteur): void {
+        $comptesNotifies = 0;
+        $this->transaction->executer(function () use ($commande, $auteur, &$comptesNotifies): void {
             $commande->setReference($this->commandes->prochaineReference())
                 ->setUtilisateur($auteur)
                 ->setStatut(Commande::STATUT_EN_ATTENTE);
@@ -56,7 +58,7 @@ class CommandeService
             $this->em->persist($commande);
             $this->em->flush();
 
-            $this->notifications->notifierFournisseur(
+            $comptesNotifies = $this->notifications->notifierFournisseur(
                 $commande->getFournisseur(),
                 'Nouvelle commande '.$commande->getReference(),
                 sprintf('TechnoPlus vous a adressé une commande de %d article(s) pour un montant de %s DH HT.', $commande->getNombreArticles(), number_format((float) $commande->getMontantTotal(), 2, ',', ' ')),
@@ -64,6 +66,8 @@ class CommandeService
                 '/espace-fournisseur/commandes/'.$commande->getId(),
             );
         });
+
+        return $comptesNotifies;
     }
 
     public function annuler(Commande $commande, Utilisateur $auteur, ?string $motif = null): void

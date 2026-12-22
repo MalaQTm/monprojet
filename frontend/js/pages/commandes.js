@@ -225,7 +225,7 @@ export async function pageNouvelleCommande({ query }) {
 
     brancherFormulaire(formulaire, async (donnees) => {
         const r = await api.post('/commandes', donnees);
-        message(r.message);
+        message(r.message, r.fournisseurNotifie === false ? 'warning' : 'success');
         naviguer(`/commandes/${r.commande.id}`);
     });
 }

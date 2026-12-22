@@ -10,7 +10,7 @@ Réalisée par le **Groupe 5** (Ingénieur informatique et réseaux, 2026/2027) 
 | Base de données | MySQL / MariaDB (XAMPP), ORM Doctrine |
 | Frontend | HTML5, CSS3, **Bootstrap 5.3**, Bootstrap Icons, JavaScript (modules ES, sans outil de build), Chart.js |
 | Export | Excel `.xlsx` (PhpSpreadsheet) |
-| Tests | PHPUnit (32 tests : API reprenant la section 12 du cahier et e-mails) |
+| Tests | PHPUnit (33 tests : API reprenant la section 12 du cahier et e-mails) |
 
 ---
 
@@ -98,6 +98,15 @@ Un paiement n'est jamais bloqué par un e-mail. Les données de démonstration c
 | Gestionnaire de stock | `gestionnaire@technoplus.ma` | `Gestion@2026` | `#/connexion/gestionnaire` |
 | Gestionnaire de stock | `stock@technoplus.ma` | `Gestion@2026` | `#/connexion/gestionnaire` |
 | Fournisseur (Maroc Informatique SARL) | `fournisseur@marocinfo.ma` | `Fournisseur@2026` | `#/connexion/fournisseur` |
+| Fournisseur (Atlas Distribution IT) | `fournisseur@atlas-it.ma` | `Fournisseur@2026` | `#/connexion/fournisseur` |
+| Fournisseur (Sud Bureautique) | `fournisseur@sudbureautique.ma` | `Fournisseur@2026` | `#/connexion/fournisseur` |
+| Fournisseur (Global Tech Import) | `fournisseur@globaltech.ma` | `Fournisseur@2026` | `#/connexion/fournisseur` |
+| Fournisseur (Nord Accessoires, fournisseur désactivé) | `fournisseur@nordaccessoires.ma` | `Fournisseur@2026` | `#/connexion/fournisseur` |
+
+Chaque fournisseur a son propre compte : une commande passée par l'administrateur ou un gestionnaire
+n'apparaît que chez le fournisseur concerné (notification en direct dans son espace).
+Sur une base déjà remplie, `php bin/console app:comptes-fournisseurs` ajoute les comptes fournisseur
+manquants sans effacer les données.
 
 Le bouton **Connexion** de la page d'accueil propose l'espace gestionnaire et l'espace fournisseur ;
 l'administrateur dispose d'un accès séparé. L'API n'accepte un compte que dans son propre espace

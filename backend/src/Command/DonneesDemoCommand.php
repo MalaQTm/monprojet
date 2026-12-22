@@ -28,12 +28,16 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 #[AsCommand(name: 'app:donnees-demo', description: 'Charge le jeu de données de démonstration TechnoPlus')]
 class DonneesDemoCommand extends Command
 {
-    /** Comptes de démonstration : e-mail => [nom, rôle, mot de passe]. */
+    /** Comptes de démonstration : e-mail => [nom, rôle, mot de passe, fournisseur rattaché]. */
     public const COMPTES = [
-        'admin@technoplus.ma' => ['Youssef El Amrani', Utilisateur::ROLE_ADMINISTRATEUR, 'Admin@2026'],
-        'gestionnaire@technoplus.ma' => ['Salma Bennani', Utilisateur::ROLE_GESTIONNAIRE, 'Gestion@2026'],
-        'stock@technoplus.ma' => ['Karim Idrissi', Utilisateur::ROLE_GESTIONNAIRE, 'Gestion@2026'],
-        'fournisseur@marocinfo.ma' => ['Hicham Tazi', Utilisateur::ROLE_FOURNISSEUR, 'Fournisseur@2026'],
+        'admin@technoplus.ma' => ['Youssef El Amrani', Utilisateur::ROLE_ADMINISTRATEUR, 'Admin@2026', null],
+        'gestionnaire@technoplus.ma' => ['Salma Bennani', Utilisateur::ROLE_GESTIONNAIRE, 'Gestion@2026', null],
+        'stock@technoplus.ma' => ['Karim Idrissi', Utilisateur::ROLE_GESTIONNAIRE, 'Gestion@2026', null],
+        'fournisseur@marocinfo.ma' => ['Hicham Tazi', Utilisateur::ROLE_FOURNISSEUR, 'Fournisseur@2026', 'Maroc Informatique SARL'],
+        'fournisseur@atlas-it.ma' => ['Nadia Chraibi', Utilisateur::ROLE_FOURNISSEUR, 'Fournisseur@2026', 'Atlas Distribution IT'],
+        'fournisseur@sudbureautique.ma' => ['Omar Berrada', Utilisateur::ROLE_FOURNISSEUR, 'Fournisseur@2026', 'Sud Bureautique'],
+        'fournisseur@globaltech.ma' => ['Leila Fassi', Utilisateur::ROLE_FOURNISSEUR, 'Fournisseur@2026', 'Global Tech Import'],
+        'fournisseur@nordaccessoires.ma' => ['Rachid Alaoui', Utilisateur::ROLE_FOURNISSEUR, 'Fournisseur@2026', 'Nord Accessoires'],
     ];
 
     private const TABLES = [
@@ -76,11 +80,11 @@ class DonneesDemoCommand extends Command
         // 1. Utilisateurs et fournisseurs
         $fournisseurs = $this->creerFournisseurs();
         $utilisateurs = [];
-        foreach (self::COMPTES as $email => [$nom, $role, $motDePasse]) {
+        foreach (self::COMPTES as $email => [$nom, $role, $motDePasse, $entreprise]) {
             $u = (new Utilisateur())->setNom($nom)->setEmail($email)->setRole($role);
             $u->setMotDePasse($this->hasher->hashPassword($u, $motDePasse));
-            if ($role === Utilisateur::ROLE_FOURNISSEUR) {
-                $u->setFournisseur($fournisseurs['Maroc Informatique SARL']);
+            if ($entreprise !== null) {
+                $u->setFournisseur($fournisseurs[$entreprise]);
             }
             $this->em->persist($u);
             $utilisateurs[$email] = $u;

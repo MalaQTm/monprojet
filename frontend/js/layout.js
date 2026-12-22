@@ -188,6 +188,54 @@ export async function rafraichirCompteurs(chemin) {
     }
 }
 
+/* ---------- Notifications en direct ---------- */
+const INTERVALLE_NOTIFICATIONS = 15000;
+let minuterieNotifications = null;
+let notificationsConnues = null;
+
+/** Affiche une fenêtre en bas à droite pour une notification qui vient d'arriver. */
+function afficherNouvelleNotification(n) {
+    const el = document.createElement('div');
+    el.className = 'alert alert-primary shadow d-flex gap-2 align-items-start tp-message';
+    el.setAttribute('role', 'status');
+    el.innerHTML = String(html`<i class="bi ${n.icone} mt-1"></i>
+        <div class="flex-grow-1">
+            <div class="fw-semibold">${n.titre}</div>
+            <div class="small">${tronquer(n.message, 140)}</div>
+            ${n.lien ? html`<button type="button" class="btn btn-sm btn-primary mt-2" data-ouvrir>Voir</button>` : ''}
+        </div>
+        <button type="button" class="btn-close" aria-label="Fermer"></button>`);
+    $('.btn-close', el).addEventListener('click', () => el.remove());
+    $('[data-ouvrir]', el)?.addEventListener('click', async () => {
+        el.remove();
+        await api.post(`/notifications/${n.id}/lue`).catch(() => null);
+        naviguer(n.lien);
+    });
+    $('#zoneMessages').appendChild(el);
+    setTimeout(() => el.remove(), 15000);
+}
+
+/** Interroge l'API toutes les 15 s : met à jour la cloche et signale les nouvelles notifications. */
+export function surveillerNotifications() {
+    notificationsConnues ??= new Set();
+    session.notifications.forEach((n) => notificationsConnues.add(n.id));
+    if (minuterieNotifications) return;
+    minuterieNotifications = setInterval(async () => {
+        if (!session.estConnecte() || document.hidden || !$('#zoneNotifications')) return;
+        try {
+            if (!(await session.charger())) return;
+        } catch {
+            return;
+        }
+        const nouvelles = session.notifications.filter((n) => !n.lue && !notificationsConnues.has(n.id));
+        session.notifications.forEach((n) => notificationsConnues.add(n.id));
+        if (!$('#zoneNotifications .dropdown-menu.show')) {
+            $('#zoneNotifications').innerHTML = String(menuNotifications());
+        }
+        nouvelles.reverse().forEach(afficherNouvelleNotification);
+    }, INTERVALLE_NOTIFICATIONS);
+}
+
 function fermerMenuMobile() {
     $('.tp-sidebar')?.classList.remove('ouverte');
     $('.tp-voile')?.classList.remove('visible');

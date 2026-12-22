@@ -57,13 +57,16 @@ class CommandeController extends AbstractApiController
         if (!$formulaire->isValid()) {
             return $this->erreursFormulaire($formulaire);
         }
-        $this->service->creer($commande, $this->getUtilisateur());
+        $comptesNotifies = $this->service->creer($commande, $this->getUtilisateur());
+        $fournisseur = $commande->getFournisseur()->getNomEntreprise();
+        $texte = $comptesNotifies > 0
+            ? sprintf('Commande %s envoyée à %s : le fournisseur a reçu une notification dans son espace.', $commande->getReference(), $fournisseur)
+            : sprintf('Commande %s enregistrée, mais %s n’a pas de compte actif dans l’espace fournisseur : il ne verra pas cette commande. Créez-lui un compte dans Utilisateurs.', $commande->getReference(), $fournisseur);
 
-        return $this->succes(
-            sprintf('Commande %s envoyée à %s.', $commande->getReference(), $commande->getFournisseur()->getNomEntreprise()),
-            ['commande' => $this->normaliseur()->commandeDetail($commande)],
-            Response::HTTP_CREATED,
-        );
+        return $this->succes($texte, [
+            'commande' => $this->normaliseur()->commandeDetail($commande),
+            'fournisseurNotifie' => $comptesNotifies > 0,
+        ], Response::HTTP_CREATED);
     }
 
     #[Route('/{id}', name: 'api_commande_afficher', requirements: ['id' => '\d+'], methods: ['GET'])]

@@ -43,11 +43,15 @@ class NotificationService
     }
 
     /** Notifie tous les comptes actifs rattachés à un fournisseur. */
-    public function notifierFournisseur(Fournisseur $fournisseur, string $titre, string $message, string $type = Notification::TYPE_COMMANDE, ?string $lien = null): void
+    /** @return int nombre de comptes fournisseur notifiés (0 si le fournisseur n'a pas de compte actif) */
+    public function notifierFournisseur(Fournisseur $fournisseur, string $titre, string $message, string $type = Notification::TYPE_COMMANDE, ?string $lien = null): int
     {
-        foreach ($this->utilisateurs->findComptesActifsDuFournisseur($fournisseur) as $compte) {
+        $comptes = $this->utilisateurs->findComptesActifsDuFournisseur($fournisseur);
+        foreach ($comptes as $compte) {
             $this->notifier($compte, $titre, $message, $type, $lien);
         }
+
+        return count($comptes);
     }
 
     /** RG09 : alerte lorsque le stock passe sous le seuil. */
