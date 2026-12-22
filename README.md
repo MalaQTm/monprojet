@@ -10,7 +10,7 @@ Réalisée par le **Groupe 5** (Ingénieur informatique et réseaux, 2026/2027) 
 | Base de données | MySQL / MariaDB (XAMPP), ORM Doctrine |
 | Frontend | HTML5, CSS3, **Bootstrap 5.3**, Bootstrap Icons, JavaScript (modules ES, sans outil de build), Chart.js |
 | Export | Excel `.xlsx` (PhpSpreadsheet) |
-| Tests | PHPUnit (30 tests : API reprenant la section 12 du cahier et e-mails) |
+| Tests | PHPUnit (32 tests : API reprenant la section 12 du cahier et e-mails) |
 
 ---
 

@@ -233,7 +233,7 @@ export async function pageNouvelleCommande({ query }) {
 export async function pageCommande({ params }) {
     const [{ commande: c }, ref] = await Promise.all([api.get(`/commandes/${params.id}`), session.chargerReferentiels()]);
     const f = c.fournisseur;
-    const estEnRetard = c.datePrevue && c.datePrevue < aujourdhui() && !['livree', 'annulee'].includes(c.statut);
+    const estEnRetard = c.actions.enRetard;
     const peutRelancer = estEnRetard && session.utilisateur?.role === 'administrateur';
 
     const zone = afficherPage({

@@ -256,13 +256,9 @@ class CommandeService
     private function estEnRetard(Commande $commande): bool
     {
         $livraison = $commande->getLivraison();
-        $datePrevue = $livraison?->getDatePrevue();
 
-        return $livraison !== null
-            && $datePrevue !== null
-            && $datePrevue < new \DateTimeImmutable('today')
-            && !in_array($livraison->getStatut(), [Livraison::STATUT_LIVREE, Livraison::STATUT_ANNULEE], true)
-            && !in_array($commande->getStatut(), [Commande::STATUT_LIVREE, Commande::STATUT_ANNULEE], true);
+        return $commande->isEnRetard()
+            && !in_array($livraison?->getStatut(), [Livraison::STATUT_LIVREE, Livraison::STATUT_ANNULEE], true);
     }
 
     /** @param string[] $statutsAutorises */
